@@ -239,6 +239,14 @@ class Cregistrasi extends Controller
                 Auth::login($user, $request->boolean('ingat'));
                 $request->session()->regenerate();
 
+                if ($user->level === 'admin') {
+                    return redirect()->route('admin.layanan')->with('status', [
+                        'judul' => 'Selamat Datang, ' . $user->name,
+                        'pesan' => 'Anda masuk ke Panel Admin Viz3D.',
+                        'icon'  => 'success',
+                    ]);
+                }
+
                 if ($user->level === 'desainer') {
                     return redirect()->route('desainer.portofolio')->with('status', [
                         'judul' => 'Selamat Datang, ' . $user->name,
@@ -260,6 +268,9 @@ class Cregistrasi extends Controller
         }
 
         // Fallback pratinjau jika database belum dimigrasi
+        if (str_contains(strtolower($identitas), 'admin')) {
+            return redirect()->route('admin.layanan');
+        }
         if (strtolower($identitas) === 'desainer' || str_contains(strtolower($identitas), 'raka')) {
             return redirect()->route('desainer.portofolio');
         }

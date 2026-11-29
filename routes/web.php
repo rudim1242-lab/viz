@@ -14,6 +14,14 @@ Route::get('/login', [Cregistrasi::class, 'formLogin'])->name('login');
 Route::post('/login', [Cregistrasi::class, 'prosesLogin'])->name('login.proses');
 Route::post('/logout', [Cregistrasi::class, 'logout'])->name('logout');
 
+// ===== Panel Admin — Wireframe 1: Katalog Layanan, Portofolio, Chatbot, Verifikasi & Akun Desainer (S2-2 s/d S2-7) =====
+Route::redirect('/admin', '/admin/layanan');
+Route::view('/admin/layanan', 'admin.layanan')->name('admin.layanan');
+Route::view('/admin/portofolio', 'admin.portofolio')->name('admin.portofolio');
+Route::view('/admin/chatbot', 'admin.chatbot')->name('admin.chatbot');
+Route::view('/admin/verifikasi-desainer', 'admin.verifikasi-desainer')->name('admin.verifikasi-desainer');
+Route::view('/admin/akun-desainer', 'admin.akun-desainer')->name('admin.akun-desainer');
+
 // ===== Modul #3: Melihat Informasi & Bertanya ke ChatBot (S5-1-a, S4-1-a, S5-1-b, S4-1-b, S5-2-a, S4-4-a) =====
 Route::view('/', 'publik.beranda')->name('publik.beranda');
 Route::view('/beranda', 'publik.beranda')->name('preview.beranda');
