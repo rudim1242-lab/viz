@@ -1,7 +1,7 @@
 @php
-    // Simulasi Role Navbar: Pengunjung (S5) atau Klien (S4) — bisa diganti interaktif di browser
-    $modeKlien = request()->query('role') === 'klien';
-    $namaKlien = 'Klien1';
+    $userAktif = auth()->user();
+    $modeKlien = $userAktif !== null || request()->query('role') === 'klien';
+    $namaKlien = $userAktif->name ?? 'Klien1';
 @endphp
 <!DOCTYPE html>
 <html lang="id">
@@ -33,20 +33,23 @@
             </button>
 
             <div class="collapse navbar-collapse" id="menuUtamaViz3D">
-                <ul class="navbar-nav mx-auto mb-2 mb-lg-0 gap-lg-3 align-items-lg-center">
+                <ul class="navbar-nav ms-lg-4 me-auto mb-2 mb-lg-0 gap-lg-3 align-items-lg-center">
                     <li class="nav-item">
-                        <a class="nav-link" href="{{ route('publik.beranda') }}#beranda">Beranda</a>
+                        <a class="nav-link {{ Request::routeIs('publik.beranda', 'preview.beranda') ? 'oranye fw-bold' : '' }}"
+                           href="{{ route('publik.beranda') }}#beranda">Beranda</a>
                     </li>
                     <li class="nav-item">
                         <a class="nav-link" href="{{ route('publik.beranda') }}#layanan">Layanan</a>
                     </li>
                     <li class="nav-item">
-                        <a class="nav-link" href="{{ route('publik.beranda') }}#portofolio">Portofolio</a>
+                        <a class="nav-link {{ Request::routeIs('publik.portofolio') ? 'oranye fw-bold' : '' }}"
+                           href="{{ route('publik.portofolio') }}">Portofolio</a>
                     </li>
                     <li class="nav-item dropdown">
-                        <a class="nav-link dropdown-toggle" href="#" id="ddPesananNav" role="button"
+                        <a class="nav-link d-inline-flex align-items-center gap-1" href="#" id="ddPesananNav" role="button"
                            data-bs-toggle="dropdown" aria-expanded="false">
-                            Pesanan
+                            <span>Pesanan</span>
+                            <i class="fa-solid fa-chevron-down viz-nav-caret" aria-hidden="true"></i>
                         </a>
                         <ul class="dropdown-menu viz-nav-dd" aria-labelledby="ddPesananNav">
                             <li>
@@ -85,9 +88,9 @@
 
                     {{-- Mode S5: Pengunjung (Login + Dropdown Daftar) --}}
                     <div id="navModePengunjung" class="d-flex align-items-center gap-2" @if($modeKlien) hidden @endif>
-                        <button type="button" class="btn-nav-login" id="btnSimulasiLogin" title="Klik untuk simulasi tampilan Klien Login">
+                        <a href="{{ route('login') }}" class="btn-nav-login">
                             Login
-                        </button>
+                        </a>
 
                         <div class="dropdown">
                             <button class="btn-nav-daftar dropdown-toggle" type="button" id="ddDaftarNav"
@@ -96,13 +99,13 @@
                             </button>
                             <ul class="dropdown-menu dropdown-menu-end viz-nav-dd" aria-labelledby="ddDaftarNav">
                                 <li>
-                                    <a class="dropdown-item tautan-modul-lain" href="#daftar-klien" data-fitur="Registrasi Akun Klien">
+                                    <a class="dropdown-item" href="{{ route('register.klien') }}">
                                         <i class="fa-solid fa-user-plus"></i>
                                         <span>Daftar Klien</span>
                                     </a>
                                 </li>
                                 <li>
-                                    <a class="dropdown-item tautan-modul-lain" href="#daftar-desainer" data-fitur="Pendaftaran Desainer Freelance">
+                                    <a class="dropdown-item" href="{{ route('register.desainer') }}">
                                         <i class="fa-solid fa-pen-ruler"></i>
                                         <span>Daftar Desainer</span>
                                     </a>
@@ -115,15 +118,15 @@
                     <div id="navModeKlien" class="dropdown" @if(!$modeKlien) hidden @endif>
                         <button class="btn-klien-pill dropdown-toggle" type="button" id="ddProfilKlien"
                                 data-bs-toggle="dropdown" aria-expanded="false">
-                            <span class="av">K</span>
+                            <span class="av">{{ strtoupper(substr($namaKlien, 0, 1)) }}</span>
                             <span>{{ $namaKlien }}</span>
                         </button>
                         <ul class="dropdown-menu dropdown-menu-end menu-akun" aria-labelledby="ddProfilKlien">
                             <li class="menu-akun-kepala">
-                                <span class="menu-akun-avatar">K</span>
+                                <span class="menu-akun-avatar">{{ strtoupper(substr($namaKlien, 0, 1)) }}</span>
                                 <div>
                                     <strong>{{ $namaKlien }}</strong>
-                                    <small>Klien Viz3D</small>
+                                    <small>{{ ucfirst($userAktif->level ?? 'Klien') }} Viz3D</small>
                                 </div>
                             </li>
                             <li><hr class="dropdown-divider"></li>
@@ -134,7 +137,7 @@
                                 </a>
                             </li>
                             <li>
-                                <a class="dropdown-item tautan-modul-lain" href="#jadi-desainer" data-fitur="Daftar Jadi Desainer Freelance">
+                                <a class="dropdown-item" href="{{ route('register.desainer') }}">
                                     <i class="fa-solid fa-wand-magic-sparkles"></i>
                                     <span>Jadi Desainer</span>
                                 </a>
@@ -153,10 +156,13 @@
                             </li>
                             <li><hr class="dropdown-divider"></li>
                             <li>
-                                <button type="button" class="dropdown-item" id="btnSimulasiLogout">
-                                    <i class="fa-solid fa-right-from-bracket"></i>
-                                    <span>Keluar</span>
-                                </button>
+                                <form action="{{ route('logout') }}" method="POST" class="m-0">
+                                    @csrf
+                                    <button type="submit" class="dropdown-item">
+                                        <i class="fa-solid fa-right-from-bracket"></i>
+                                        <span>Keluar</span>
+                                    </button>
+                                </form>
                             </li>
                         </ul>
                     </div>
@@ -227,6 +233,20 @@
             });
         });
     </script>
+    @if(session('status'))
+        <script>
+            document.addEventListener('DOMContentLoaded', function () {
+                Swal.fire({
+                    icon: "{{ session('status')['icon'] ?? 'success' }}",
+                    title: "{{ session('status')['judul'] ?? 'Berhasil' }}",
+                    text: "{{ session('status')['pesan'] ?? '' }}",
+                    background: "{{ (session('status')['icon'] ?? 'success') === 'success' ? '#9FED72' : '#FFCB56' }}",
+                    color: "{{ (session('status')['icon'] ?? 'success') === 'success' ? '#143601' : '#3D2800' }}",
+                    confirmButtonText: 'Oke'
+                });
+            });
+        </script>
+    @endif
     @stack('skrip')
 </body>
 </html>

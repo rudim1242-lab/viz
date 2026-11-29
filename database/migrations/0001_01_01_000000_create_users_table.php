@@ -14,7 +14,16 @@ return new class extends Migration
         Schema::create('users', function (Blueprint $table) {
             $table->id();
             $table->string('name');
+            $table->string('username', 50)->unique();
             $table->string('email')->unique();
+            $table->string('no_whatsapp', 25)->nullable();
+            $table->string('level', 30)->default('klien'); // pemilik, admin, desainer, klien
+            $table->string('tipe_desainer', 30)->nullable(); // internal, freelance
+            $table->string('spesialisasi', 100)->nullable(); // Desain Grafis, 3D Modelling
+            $table->string('status_ketersediaan', 30)->default('Tersedia'); // Tersedia, Sibuk
+            $table->string('status_akun', 40)->default('Aktif'); // Aktif, Menunggu Verifikasi Admin, Ditolak, Nonaktif
+            $table->unsignedTinyInteger('komisi_persen')->nullable();
+            $table->text('sampel_portofolio')->nullable();
             $table->timestamp('email_verified_at')->nullable();
             $table->string('password');
             $table->rememberToken();

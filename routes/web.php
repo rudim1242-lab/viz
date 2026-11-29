@@ -1,11 +1,23 @@
 <?php
 
 use App\Http\Controllers\CdesainerPorto;
+use App\Http\Controllers\Cregistrasi;
 use Illuminate\Support\Facades\Route;
+
+// ===== Modul #1: Registrasi & Autentikasi Multi-Role (S5-3, S5-4, S4-11, Login) =====
+Route::get('/register', [Cregistrasi::class, 'formKlien'])->name('register');
+Route::get('/register/klien', [Cregistrasi::class, 'formKlien'])->name('register.klien');
+Route::post('/register/klien', [Cregistrasi::class, 'simpanKlien'])->name('register.klien.simpan');
+Route::get('/register/desainer', [Cregistrasi::class, 'formDesainer'])->name('register.desainer');
+Route::post('/register/desainer', [Cregistrasi::class, 'simpanDesainer'])->name('register.desainer.simpan');
+Route::get('/login', [Cregistrasi::class, 'formLogin'])->name('login');
+Route::post('/login', [Cregistrasi::class, 'prosesLogin'])->name('login.proses');
+Route::post('/logout', [Cregistrasi::class, 'logout'])->name('logout');
 
 // ===== Modul #3: Melihat Informasi & Bertanya ke ChatBot (S5-1-a, S4-1-a, S5-1-b, S4-1-b, S5-2-a, S4-4-a) =====
 Route::view('/', 'publik.beranda')->name('publik.beranda');
 Route::view('/beranda', 'publik.beranda')->name('preview.beranda');
+Route::view('/portofolio', 'publik.portofolio')->name('publik.portofolio');
 Route::view('/assistant', 'publik.assistant')->name('publik.assistant');
 Route::view('/chatbot', 'publik.assistant')->name('preview.chatbot');
 

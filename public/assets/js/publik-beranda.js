@@ -44,8 +44,8 @@
         });
     });
 
-    /* ---------------- 2. Galeri Bento Portofolio Kami & Tab Filter ---------------- */
-    const modalBento = document.getElementById('modalGaleriBento');
+    /* ---------------- 2. Galeri Bento Portofolio Kami & Tab Filter (Halaman Portofolio) ---------------- */
+    const halamanPortofolio = document.getElementById('halamanPortofolioPublik');
     const tabBento = document.querySelectorAll('#tabFilterBento .filter-tab');
     const itemBento = document.querySelectorAll('#gridBentoPortofolio .gallery-item');
 
@@ -69,18 +69,14 @@
         tab.addEventListener('click', () => saringBento(tab.dataset.filter));
     });
 
-    document.querySelectorAll('[data-buka-galeri]').forEach((btn) => {
-        btn.addEventListener('click', () => {
-            const filterAwal = btn.dataset.bukaGaleri || 'Semua';
-            saringBento(filterAwal);
-            bukaDialog(modalBento);
-        });
-    });
+    if (halamanPortofolio && tabBento.length) {
+        const kategoriAwal = halamanPortofolio.dataset.kategoriAwal || 'Semua';
+        saringBento(kategoriAwal);
+    }
 
     // Klik kartu karya di dalam Bento -> pratinjau detail karya
     itemBento.forEach((item) => {
         item.addEventListener('click', (e) => {
-            // Jika pengguna sedang memutar model-viewer, jangan tutup dengan popup
             if (e.target.tagName && e.target.tagName.toLowerCase() === 'model-viewer') return;
 
             const judul = item.dataset.judul;
@@ -108,13 +104,6 @@
             });
         });
     });
-
-    // Buka otomatis modal galeri jika diakses melalui route /portofolio (?galeri=1)
-    const params = new URLSearchParams(window.location.search);
-    if (params.get('galeri') === '1' || window.location.hash === '#galeri-bento') {
-        saringBento('Semua');
-        bukaDialog(modalBento);
-    }
 
     /* ---------------- 3. Tombol Layar Penuh Pratinjau Portofolio ---------------- */
     document.querySelectorAll('[data-layar-penuh]').forEach((btn) => {

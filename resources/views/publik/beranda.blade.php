@@ -11,144 +11,6 @@
         ['angka' => 15,  'akhiran' => '+', 'label' => 'Desainer & 3D Artist'],
     ];
 
-    // Data Dummy Bento Galeri Portofolio (S5-1-b & S4-1-b)
-    $bentoPortofolio = [
-        [
-            'id'        => 1,
-            'judul'     => 'VISION — Random Simple Design',
-            'kategori'  => 'Desain Grafis',
-            'sub'       => 'Poster',
-            'desainer'  => 'Raka Pratama',
-            'deskripsi' => 'Poster tipografi eksperimental bertema Vision dengan komposisi minimalis modern.',
-            'file'      => 'images/Dontwsteyourtime.png',
-            'tipe'      => 'image',
-            'ukuran'    => '',
-        ],
-        [
-            'id'        => 2,
-            'judul'     => 'KODAK — Retro Circle Artwork',
-            'kategori'  => 'Desain Grafis',
-            'sub'       => 'Poster',
-            'desainer'  => 'Nadia Putri',
-            'deskripsi' => 'Desain poster warna kontras cyan & kuning bergaya retro modern.',
-            'file'      => 'images/ripa_ahay.png',
-            'tipe'      => 'image',
-            'ukuran'    => '',
-        ],
-        [
-            'id'        => 3,
-            'judul'     => 'PDI Festival — 10-20 Mei',
-            'kategori'  => 'Desain Grafis',
-            'sub'       => 'Poster',
-            'desainer'  => 'Raka Pratama',
-            'deskripsi' => 'Poster acara festival seni dan musik tahunan dengan ilustrasi geometris.',
-            'file'      => 'images/ver ripa ahay.png',
-            'tipe'      => 'image',
-            'ukuran'    => '',
-        ],
-        [
-            'id'        => 4,
-            'judul'     => 'Hirap Kalbu — Movie Poster Concept',
-            'kategori'  => 'Desain Grafis',
-            'sub'       => 'Poster',
-            'desainer'  => 'Dimas Arya',
-            'deskripsi' => 'Desain key-art poster sinematik dengan grading warna dramatis.',
-            'file'      => 'images/XIF RIPA DGP BRUSH EFFECT.png',
-            'tipe'      => 'image',
-            'ukuran'    => 'tall',
-        ],
-        [
-            'id'        => 5,
-            'judul'     => 'Chasing The Sun — Bloom Under The Sky',
-            'kategori'  => 'Desain Grafis',
-            'sub'       => 'Poster',
-            'desainer'  => 'Sinta Maharani',
-            'deskripsi' => 'Poster botanikal bunga matahari dengan palet biru langit cerah.',
-            'file'      => 'images/SUN.png',
-            'tipe'      => 'image',
-            'ukuran'    => '',
-        ],
-        [
-            'id'        => 6,
-            'judul'     => 'Kampanye Sosial & Edukasi MBG',
-            'kategori'  => 'Desain Grafis',
-            'sub'       => 'Banner',
-            'desainer'  => 'Raka Pratama',
-            'deskripsi' => 'Banner kampanye publik dan infografis edukasi masyarakat.',
-            'file'      => 'images/MBG.png',
-            'tipe'      => 'image',
-            'ukuran'    => '',
-        ],
-        [
-            'id'        => 7,
-            'judul'     => 'Udin Sirup On Sale — Commercial Poster',
-            'kategori'  => 'Desain Grafis',
-            'sub'       => 'Banner',
-            'desainer'  => 'Nadia Putri',
-            'deskripsi' => 'Materi promosi produk minuman segar dengan visual splash dinamis.',
-            'file'      => 'images/UDIN.png',
-            'tipe'      => 'image',
-            'ukuran'    => '',
-        ],
-        [
-            'id'        => 8,
-            'judul'     => 'TAIF — Travel & Architecture Poster',
-            'kategori'  => 'Desain Grafis',
-            'sub'       => 'Poster',
-            'desainer'  => 'Dimas Arya',
-            'deskripsi' => 'Poster destinasi wisata kereta gantung dengan tipografi vertikal.',
-            'file'      => 'images/zam_zam.png',
-            'tipe'      => 'image',
-            'ukuran'    => '',
-        ],
-        [
-            'id'        => 9,
-            'judul'     => 'Visualisasi 3D Interior Ruang Dapur',
-            'kategori'  => '3D',
-            'sub'       => '3D',
-            'desainer'  => 'Bagas Prakoso',
-            'deskripsi' => 'Render arsitektur interior ruang dapur modern dengan pencahayaan realistis.',
-            'file'      => 'images/ruang_dapur.png',
-            'tipe'      => 'image',
-            'ukuran'    => 'wide',
-        ],
-        [
-            'id'        => 10,
-            'judul'     => 'Model 3D Interaktif Karakter Udin Man (.GLB)',
-            'kategori'  => '3D',
-            'sub'       => '3D',
-            'desainer'  => 'Raka Pratama',
-            'deskripsi' => 'Model karakter 3D low-poly yang dapat diputar langsung secara interaktif.',
-            'file'      => '3D/udin_man.glb',
-            'poster'    => 'images/udin_man.png',
-            'tipe'      => '3d',
-            'ukuran'    => '',
-        ],
-        [
-            'id'        => 11,
-            'judul'     => '3D Render Eksterior Bangunan Komersial',
-            'kategori'  => '3D',
-            'sub'       => '3D',
-            'desainer'  => 'Bagas Prakoso',
-            'deskripsi' => 'Visualisasi 3D fasad bangunan komersial beserta pencahayaan lingkungan.',
-            'file'      => 'images/bangunan.png',
-            'tipe'      => 'image',
-            'ukuran'    => '',
-        ],
-        [
-            'id'        => 12,
-            'judul'     => 'Model 3D Kemasan Produk Botol (.GLB)',
-            'kategori'  => '3D',
-            'sub'       => '3D',
-            'desainer'  => 'Citra Lestari',
-            'deskripsi' => 'Objek 3D kemasan botol produk siap pakai untuk presentasi interaktif.',
-            'file'      => '3D/botol.glb',
-            'poster'    => 'images/donut.png',
-            'tipe'      => '3d',
-            'ukuran'    => '',
-        ],
-    ];
-
     // Data Dummy Review Para Desainer & 3D Artist
     $daftarReview = [
         [
@@ -334,11 +196,11 @@
                         </button>
                     </div>
                     <div class="d-flex justify-content-end mt-3">
-                        <button type="button" class="tombol-info d-inline-flex align-items-center gap-2"
-                                data-buka-galeri="Desain Grafis">
+                        <a href="{{ route('publik.portofolio', ['kategori' => 'Desain Grafis']) }}"
+                           class="tombol-info d-inline-flex align-items-center gap-2 text-decoration-none">
                             <span>Lihat Lebih Banyak</span>
                             <i class="fa-solid fa-chevron-right"></i>
-                        </button>
+                        </a>
                     </div>
                 </article>
             </div>
@@ -359,11 +221,11 @@
                         </button>
                     </div>
                     <div class="d-flex justify-content-end mt-3">
-                        <button type="button" class="tombol-info d-inline-flex align-items-center gap-2"
-                                data-buka-galeri="3D">
+                        <a href="{{ route('publik.portofolio', ['kategori' => '3D']) }}"
+                           class="tombol-info d-inline-flex align-items-center gap-2 text-decoration-none">
                             <span>Lihat Lebih Banyak</span>
                             <i class="fa-solid fa-chevron-right"></i>
-                        </button>
+                        </a>
                     </div>
                 </article>
             </div>
@@ -575,64 +437,6 @@
         <div class="dlg-publik__foot">
             <button type="button" class="btn-batal" data-tutup-modal>Kembali</button>
             <a href="#buat-pesanan" class="btn-utama tautan-modul-lain" data-fitur="Buat Pesanan — Jasa Desain Grafis">Buat Pesanan</a>
-        </div>
-    </dialog>
-
-    {{-- ==================== MODAL 3: GALERI BENTO PORTOFOLIO KAMI (Wireframe 3 Kanan) ==================== --}}
-    <dialog class="dlg-publik lebar" id="modalGaleriBento" aria-labelledby="judulModalGaleriBento">
-        <div class="dlg-publik__head">
-            <h3 id="judulModalGaleriBento">Portofolio Kami</h3>
-            <div class="d-flex align-items-center gap-2 flex-wrap">
-                <div class="filter-tabs" id="tabFilterBento" role="tablist" aria-label="Filter Kategori Portofolio">
-                    <button type="button" class="filter-tab active" data-filter="Semua">Semua</button>
-                    <button type="button" class="filter-tab" data-filter="Desain Grafis">Desain Grafis</button>
-                    <button type="button" class="filter-tab" data-filter="Poster">Poster</button>
-                    <button type="button" class="filter-tab" data-filter="Banner">Banner</button>
-                    <button type="button" class="filter-tab" data-filter="3D">3D</button>
-                </div>
-                <button type="button" class="nav-ikon-btn" data-tutup-modal aria-label="Tutup">
-                    <i class="fa-solid fa-xmark"></i>
-                </button>
-            </div>
-        </div>
-        <div class="dlg-publik__body">
-            <div class="bento" id="gridBentoPortofolio">
-                @foreach ($bentoPortofolio as $karya)
-                    @php
-                        $is3d = $karya['tipe'] === '3d';
-                        $urlFile = asset('assets/' . $karya['file']);
-                    @endphp
-                    <div class="gallery-item {{ $karya['ukuran'] }}"
-                         data-kategori="{{ $karya['kategori'] }}"
-                         data-sub="{{ $karya['sub'] }}"
-                         data-judul="{{ $karya['judul'] }}"
-                         data-desainer="{{ $karya['desainer'] }}"
-                         data-deskripsi="{{ $karya['deskripsi'] }}"
-                         data-url="{{ $urlFile }}"
-                         data-tipe="{{ $karya['tipe'] }}">
-                        @if ($is3d)
-                            <span class="badge-3d"><i class="fa-solid fa-cube"></i> 3D Interaktif</span>
-                            <model-viewer src="{{ $urlFile }}"
-                                          @if(!empty($karya['poster'])) poster="{{ asset('assets/' . $karya['poster']) }}" @endif
-                                          alt="{{ $karya['judul'] }}"
-                                          camera-controls
-                                          auto-rotate></model-viewer>
-                        @else
-                            <img src="{{ $urlFile }}" alt="{{ $karya['judul'] }}" loading="lazy">
-                        @endif
-                        <div class="item-info">
-                            <span class="item-tag">{{ $karya['sub'] }}</span>
-                            <h3 class="mt-1">{{ $karya['judul'] }}</h3>
-                            <p>{{ $karya['deskripsi'] }}</p>
-                            <small class="text-white-50">Oleh {{ $karya['desainer'] }}</small>
-                        </div>
-                    </div>
-                @endforeach
-            </div>
-        </div>
-        <div class="dlg-publik__foot justify-content-between">
-            <span class="small text-secondary">Klik kartu karya untuk melihat detail penuh atau putar model 3D.</span>
-            <button type="button" class="btn-batal" data-tutup-modal>Tutup</button>
         </div>
     </dialog>
 
