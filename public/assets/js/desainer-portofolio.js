@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Viz3D — Panel Desainer: Portofolio Saya (UI-First, Vanilla JS)
+   Viz3D — Panel Desainer: Portofolio Saya (Terhubung ke CdesainerPorto)
    S3-7-a Menambah Karya Portofolio
    S3-7-b Mengubah dan Menghapus Karya Portofolio
    S3-8-a Mengatur Spesialisasi dan Status Ketersediaan
@@ -26,25 +26,7 @@
     const formUbah = document.getElementById('form-ubah');
     const formStatus = document.getElementById('form-ketersediaan');
 
-    let kartuDiubah = null;
-    let idBerikutnya = Math.max(0, ...[...galeri.children].map((k) => Number(k.dataset.id) || 0)) + 1;
-
-    /* ---------------- Notifikasi SweetAlert2 (Standar Warna AGENTS.md) ---------------- */
-    function notifSukses(judul) {
-        Swal.fire({
-            toast: true,
-            position: 'top-end',
-            timer: 2600,
-            timerProgressBar: true,
-            showConfirmButton: false,
-            icon: 'success',
-            title: judul,
-            background: '#9FED72',
-            color: '#143601',
-            iconColor: '#143601'
-        });
-    }
-
+    /* ---------------- Notifikasi SweetAlert2 ---------------- */
     function notifPeringatan(judul, pesanHtml) {
         Swal.fire({
             icon: 'warning',
@@ -60,22 +42,10 @@
     }
 
     /* ---------------- Utilitas ---------------- */
-    function formatWaktu(tanggal) {
-        const bulan = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
-        const dua = (n) => String(n).padStart(2, '0');
-        return `${dua(tanggal.getDate())} ${bulan[tanggal.getMonth()]} ${tanggal.getFullYear()}, ${dua(tanggal.getHours())}:${dua(tanggal.getMinutes())}`;
-    }
-
     function formatUkuran(bytes) {
         if (!bytes) return '';
         if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
         return (bytes / (1024 * 1024)).toFixed(2) + ' MB';
-    }
-
-    function escapeHtml(teks) {
-        const div = document.createElement('div');
-        div.textContent = teks ?? '';
-        return div.innerHTML;
     }
 
     function apakahFile3d(fileAtauNama) {
@@ -208,7 +178,6 @@
         const urlBlob = URL.createObjectURL(file);
         if (is3d) {
             wadahMedia.innerHTML = `<model-viewer src="${urlBlob}" camera-controls auto-rotate></model-viewer>`;
-            // Otomatis pilih kategori 3D Modelling saat mengunggah .glb
             const radio3d = form.querySelector('input[name="kategori"][value="3D Modelling"]');
             if (radio3d) radio3d.checked = true;
         } else {
@@ -276,57 +245,6 @@
         return true;
     }
 
-    /* ---------------- Render Kartu Karya (.ad-karya) ---------------- */
-    function buatKartu(data) {
-        const kartu = document.createElement('article');
-        kartu.className = 'ad-karya masuk';
-        isiKartu(kartu, data);
-        return kartu;
-    }
-
-    function isiKartu(kartu, data) {
-        const is3d = data.tipe === '3d';
-        const lencanaKelas = data.kategori === '3D Modelling' ? 'd3' : 'grafis';
-        const ikonKelas = data.kategori === '3D Modelling' ? 'fa-cube' : 'fa-palette';
-
-        Object.assign(kartu.dataset, {
-            id: data.id,
-            kategori: data.kategori,
-            nama: data.nama,
-            deskripsi: data.deskripsi,
-            gambar: data.gambar,
-            file: data.file,
-            tipe: is3d ? '3d' : 'image'
-        });
-
-        const mediaHtml = is3d
-            ? `<model-viewer src="${data.gambar}" alt="${escapeHtml(data.nama)}" camera-controls auto-rotate shadow-intensity="1"></model-viewer>`
-            : `<img src="${data.gambar}" alt="${escapeHtml(data.nama)}">`;
-
-        kartu.innerHTML = `
-            <div class="ad-kotak-gambar">
-                ${mediaHtml}
-                <span class="ad-lencana ${lencanaKelas}">
-                    <i class="fa-solid ${ikonKelas}"></i>
-                    ${escapeHtml(data.kategori)}
-                </span>
-            </div>
-            <div class="ad-karya-isi">
-                <strong title="${escapeHtml(data.nama)}">${escapeHtml(data.nama)}</strong>
-                <small class="ad-karya-waktu">${formatWaktu(new Date())}</small>
-            </div>
-            <div class="ad-karya-aksi">
-                <button type="button" class="ad-btn garis kecil" data-aksi="ubah">
-                    <i class="fa-regular fa-pen-to-square"></i>
-                    <span>Ubah</span>
-                </button>
-                <button type="button" class="ad-btn garis kecil" data-aksi="hapus">
-                    <i class="fa-regular fa-trash-can"></i>
-                    <span>Hapus</span>
-                </button>
-            </div>`;
-    }
-
     /* ---------------- Pencarian, Filter Kategori & Total Karya ---------------- */
     function terapkanFilter() {
         const kata = inputCari.value.trim().toLowerCase();
@@ -357,27 +275,9 @@
     });
 
     formTambah.addEventListener('submit', (e) => {
-        e.preventDefault();
-        if (!validasiKarya(formTambah, true)) return;
-
-        const file = formTambah.querySelector('input[type="file"]').files[0];
-        const kategori = formTambah.querySelector('input[name="kategori"]:checked').value;
-        const is3d = apakahFile3d(file);
-
-        const kartu = buatKartu({
-            id: idBerikutnya++,
-            kategori: kategori,
-            nama: formTambah.elements.nama.value.trim(),
-            deskripsi: formTambah.elements.deskripsi.value.trim(),
-            gambar: URL.createObjectURL(file),
-            file: file.name,
-            tipe: is3d ? '3d' : 'image'
-        });
-
-        galeri.prepend(kartu);
-        tutupModal(modalTambah);
-        terapkanFilter();
-        notifSukses('Karya portofolio baru berhasil ditambahkan.');
+        if (!validasiKarya(formTambah, true)) {
+            e.preventDefault();
+        }
     });
 
     /* ---------------- S3-7-b: Mengubah dan Menghapus Karya Portofolio ---------------- */
@@ -392,10 +292,10 @@
     });
 
     function bukaModalUbah(kartu) {
-        kartuDiubah = kartu;
         resetForm(formUbah);
         const d = kartu.dataset;
 
+        formUbah.action = d.urlUpdate;
         formUbah.elements.id_karya.value = d.id;
         formUbah.querySelectorAll('input[name="kategori"]').forEach((r) => {
             r.checked = r.value === d.kategori;
@@ -403,7 +303,6 @@
         formUbah.elements.nama.value = d.nama;
         formUbah.elements.deskripsi.value = d.deskripsi;
 
-        // Pratinjau Gambar Saat Ini (mendukung gambar biasa & model 3D .glb)
         const wadahMediaSaatIni = document.getElementById('mediaGambarSaatIni');
         if (d.tipe === '3d') {
             wadahMediaSaatIni.innerHTML = `<model-viewer src="${d.gambar}" camera-controls auto-rotate></model-viewer>`;
@@ -416,37 +315,15 @@
     }
 
     formUbah.addEventListener('submit', (e) => {
-        e.preventDefault();
-        if (!kartuDiubah || !validasiKarya(formUbah, false)) return;
-
-        const fileBaru = formUbah.querySelector('input[type="file"]').files[0];
-        const kategori = formUbah.querySelector('input[name="kategori"]:checked').value;
-        const tipeBaru = fileBaru ? (apakahFile3d(fileBaru) ? '3d' : 'image') : kartuDiubah.dataset.tipe;
-
-        isiKartu(kartuDiubah, {
-            id: kartuDiubah.dataset.id,
-            kategori: kategori,
-            nama: formUbah.elements.nama.value.trim(),
-            deskripsi: formUbah.elements.deskripsi.value.trim(),
-            gambar: fileBaru ? URL.createObjectURL(fileBaru) : kartuDiubah.dataset.gambar,
-            file: fileBaru ? fileBaru.name : kartuDiubah.dataset.file,
-            tipe: tipeBaru
-        });
-
-        kartuDiubah.classList.remove('masuk');
-        void kartuDiubah.offsetWidth;
-        kartuDiubah.classList.add('masuk');
-
-        tutupModal(modalUbah);
-        kartuDiubah = null;
-        terapkanFilter();
-        notifSukses('Perubahan karya portofolio berhasil disimpan.');
+        if (!validasiKarya(formUbah, false)) {
+            e.preventDefault();
+        }
     });
 
     function konfirmasiHapusKarya(kartu) {
         Swal.fire({
             title: 'Hapus karya Ini ?',
-            text: '"' + kartu.dataset.nama + '" akan dihapus dari galeri Portofolio Saya.',
+            text: '"' + kartu.dataset.nama + '" akan dihapus permanen dari portofolio Anda.',
             icon: 'question',
             iconHtml: '<i class="fa-regular fa-trash-can"></i>',
             showCloseButton: true,
@@ -463,32 +340,14 @@
             }
         }).then((hasil) => {
             if (!hasil.isConfirmed) return;
-
-            kartu.classList.add('keluar');
-            setTimeout(() => {
-                kartu.remove();
-                terapkanFilter();
-            }, 240);
-
-            Swal.fire({
-                toast: true,
-                position: 'top-end',
-                timer: 2600,
-                timerProgressBar: true,
-                showConfirmButton: false,
-                icon: 'success',
-                title: 'Karya portofolio telah dihapus.',
-                background: '#E00000',
-                color: '#FFFFFF',
-                iconColor: '#FFFFFF'
-            });
+            const formHapus = document.getElementById('delete-form-' + kartu.dataset.id);
+            if (formHapus) formHapus.submit();
         });
     }
 
     /* ---------------- S3-8-a: Mengatur Spesialisasi dan Status Ketersediaan ---------------- */
     const profilStatus = document.getElementById('profilStatus');
     const profilSpesialisasi = document.getElementById('profilSpesialisasi');
-    const statusNav = document.getElementById('statusNav');
 
     document.getElementById('tombolUbahStatus').addEventListener('click', () => {
         bersihkanGalat(formStatus);
@@ -515,7 +374,6 @@
     });
 
     formStatus.addEventListener('submit', (e) => {
-        e.preventDefault();
         bersihkanGalat(formStatus);
 
         const statusTerpilih = formStatus.querySelector('input[name="status"]:checked');
@@ -531,31 +389,9 @@
             kurang.push('Spesialisasi');
         }
         if (kurang.length) {
+            e.preventDefault();
             notifPeringatan('Pengaturan Belum Lengkap', 'Mohon pilih: <b>' + kurang.join(', ') + '</b>.');
-            return;
         }
-
-        const nilaiStatus = statusTerpilih.value;
-        const kelasTitik = nilaiStatus.toLowerCase() === 'tersedia' ? 'aktif' : 'mati';
-
-        profilStatus.dataset.status = nilaiStatus;
-        profilStatus.textContent = nilaiStatus;
-        profilStatus.className = 'ad-titik ' + kelasTitik;
-
-        if (statusNav) {
-            statusNav.textContent = nilaiStatus;
-            statusNav.className = 'ad-titik ' + kelasTitik;
-        }
-
-        profilSpesialisasi.dataset.spesialisasi = JSON.stringify(spesTerpilih);
-        profilSpesialisasi.innerHTML = spesTerpilih.map((sp) => {
-            const kelas = sp === '3D Modelling' ? 'd3' : 'grafis';
-            const ikon = sp === '3D Modelling' ? 'fa-cube' : 'fa-palette';
-            return `<span class="ad-lencana ${kelas}"><i class="fa-solid ${ikon}"></i> ${escapeHtml(sp)}</span>`;
-        }).join('');
-
-        tutupModal(modalStatus);
-        notifSukses('Spesialisasi & status ketersediaan berhasil diperbarui.');
     });
 
     terapkanFilter();

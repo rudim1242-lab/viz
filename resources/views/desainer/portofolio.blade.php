@@ -1,104 +1,30 @@
 @extends('layout.desainer')
 
-@section('judul', 'Portofolio Saya')
+@section('judul', $judul ?? 'Portofolio Saya')
 
 @php
-    // ===== Data Dummy Portofolio Desainer (menggunakan aset nyata di public/assets/images & public/assets/3D) =====
-    $profil = [
-        'nama'         => 'Raka Pratama',
-        'status'       => 'Tersedia',
-        'spesialisasi' => ['Desain Grafis', '3D Modelling'],
-    ];
+    // Profil & status ketersediaan: ambil dari tabel desainer jika tersedia, atau session / default
+    $profilSession = session('profil_desainer');
+    if (!empty($profilDesainer)) {
+        $spesDb = json_decode($profilDesainer->spesialisasi ?? '[]', true);
+        $profil = [
+            'nama'         => $profilDesainer->nama ?? (auth()->user()->name ?? 'Raka Pratama'),
+            'status'       => $profilDesainer->status_ketersediaan ?? 'Tersedia',
+            'spesialisasi' => is_array($spesDb) && count($spesDb) ? $spesDb : ['Desain Grafis', '3D Modelling'],
+        ];
+    } elseif (is_array($profilSession)) {
+        $profil = $profilSession;
+    } else {
+        $profil = [
+            'nama'         => auth()->user()->name ?? 'Raka Pratama',
+            'status'       => 'Tersedia',
+            'spesialisasi' => ['Desain Grafis', '3D Modelling'],
+        ];
+    }
+
     $profilNav = ['nama' => $profil['nama'], 'status' => $profil['status']];
-
-    $daftarKarya = [
-        [
-            'id'        => 1,
-            'kategori'  => 'Desain Grafis',
-            'nama'      => 'Poster Time Management — Don\'t Waste Your Time',
-            'deskripsi' => 'Desain poster tipografi kreatif bertema manajemen waktu dengan komposisi kontras modern.',
-            'file'      => 'images/Dontwsteyourtime.png',
-            'tipe'      => 'image',
-            'waktu'     => '2026-11-28 14:20',
-        ],
-        [
-            'id'        => 2,
-            'kategori'  => '3D Modelling',
-            'nama'      => 'Visualisasi 3D Interior Ruang Dapur Modern',
-            'deskripsi' => 'Render arsitektur 3D ruang dapur minimalis dengan pencahayaan alami dan material kayu hangat.',
-            'file'      => 'images/ruang_dapur.png',
-            'tipe'      => 'image',
-            'waktu'     => '2026-11-26 10:15',
-        ],
-        [
-            'id'        => 3,
-            'kategori'  => '3D Modelling',
-            'nama'      => 'Model 3D Interaktif Karakter Udin Man (.GLB)',
-            'deskripsi' => 'Karakter maskot 3D low-poly siap animasi yang dapat diputar 360 derajat secara interaktif.',
-            'file'      => '3D/udin_man.glb',
-            'poster'    => 'images/udin_man.png',
-            'tipe'      => '3d',
-            'waktu'     => '2026-11-24 16:40',
-        ],
-        [
-            'id'        => 4,
-            'kategori'  => 'Desain Grafis',
-            'nama'      => 'Poster Kampanye Sosial & Edukasi MBG',
-            'deskripsi' => 'Desain visual poster informatif dengan ilustrasi dan tata letak hierarki yang bersih.',
-            'file'      => 'images/MBG.png',
-            'tipe'      => 'image',
-            'waktu'     => '2026-11-21 11:05',
-        ],
-        [
-            'id'        => 5,
-            'kategori'  => '3D Modelling',
-            'nama'      => '3D Render Eksterior Bangunan Komersial',
-            'deskripsi' => 'Pemodelan fasad bangunan modern lengkap dengan lanskap dan pencahayaan sore hari.',
-            'file'      => 'images/bangunan.png',
-            'tipe'      => 'image',
-            'waktu'     => '2026-11-18 09:30',
-        ],
-        [
-            'id'        => 6,
-            'kategori'  => '3D Modelling',
-            'nama'      => 'Model 3D Produk Botol Minuman (.GLB)',
-            'deskripsi' => 'Objek 3D kemasan botol produk untuk pratinjau katalog interaktif berbasis WebGL.',
-            'file'      => '3D/botol.glb',
-            'poster'    => 'images/donut.png',
-            'tipe'      => '3d',
-            'waktu'     => '2026-11-15 19:50',
-        ],
-        [
-            'id'        => 7,
-            'kategori'  => 'Desain Grafis',
-            'nama'      => 'Artwork Digital Brush Effect & Manipulasi Foto',
-            'deskripsi' => 'Eksplorasi efek sapuan kuas digital beresolusi tinggi untuk sampul dan materi promosi.',
-            'file'      => 'images/STATIC.png',
-            'tipe'      => 'image',
-            'waktu'     => '2026-11-12 13:25',
-        ],
-        [
-            'id'        => 8,
-            'kategori'  => '3D Modelling',
-            'nama'      => 'Render 3D Produk Kuliner Ice Cream & Donut',
-            'deskripsi' => 'Ilustrasi 3D makanan penutup dengan tekstur glasir mengilap dan warna pastel.',
-            'file'      => 'images/ice cream.png',
-            'tipe'      => 'image',
-            'waktu'     => '2026-11-08 08:45',
-        ],
-        [
-            'id'        => 9,
-            'kategori'  => '3D Modelling',
-            'nama'      => 'Model 3D Toko & Booth Pameran (.GLB)',
-            'deskripsi' => 'Pemodelan 3D booth toko hasil ekspor Blender yang dapat diinspeksi langsung di browser.',
-            'file'      => '3D/tokoblend.glb',
-            'poster'    => 'images/coin.png',
-            'tipe'      => '3d',
-            'waktu'     => '2026-11-03 15:10',
-        ],
-    ];
-
-    $formatWaktu = fn ($w) => \Carbon\Carbon::parse($w)->locale('id')->translatedFormat('d M Y, H:i');
+    $daftarKarya = $daftarKarya ?? collect();
+    $formatWaktu = fn ($w) => $w ? \Carbon\Carbon::parse($w)->locale('id')->translatedFormat('d M Y, H:i') : '-';
 @endphp
 
 @section('konten')
@@ -167,55 +93,55 @@
         <div class="ad-toolbar">
             <div class="ad-cari">
                 <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
-                <input type="search" id="inputCari" placeholder="Cari nama atau deskripsi karya..." autocomplete="off">
+                <input type="search" id="inputCari" value="{{ request('cari') }}" placeholder="Cari nama atau deskripsi karya..." autocomplete="off">
             </div>
 
             <select class="ad-saring" id="filterKategori" aria-label="Filter Kategori">
                 <option value="">Semua Kategori</option>
-                <option value="Desain Grafis">Desain Grafis</option>
-                <option value="3D Modelling">3D Modelling</option>
+                <option value="Desain Grafis" @selected(request('kategori') === 'Desain Grafis')>Desain Grafis</option>
+                <option value="3D Modelling" @selected(request('kategori') === '3D Modelling')>3D Modelling</option>
             </select>
 
             <span class="ad-hitung">Total Karya: <strong id="totalKarya">{{ count($daftarKarya) }}</strong></span>
         </div>
 
         <div class="ad-galeri" id="galeriKarya">
-            @foreach ($daftarKarya as $karya)
+            @foreach ($daftarKarya as $d)
                 @php
-                    $urlAset = asset('assets/' . $karya['file']);
-                    $namaBerkas = basename($karya['file']);
-                    $is3d = ($karya['tipe'] ?? 'image') === '3d';
-                    $lencanaKelas = $karya['kategori'] === '3D Modelling' ? 'd3' : 'grafis';
+                    $urlAset = asset($d->file_karya);
+                    $namaBerkas = basename($d->file_karya);
+                    $is3d = ($d->tipe_file ?? 'image') === '3d';
+                    $lencanaKelas = $d->kategori === '3D Modelling' ? 'd3' : 'grafis';
                 @endphp
                 <article class="ad-karya"
-                         data-id="{{ $karya['id'] }}"
-                         data-kategori="{{ $karya['kategori'] }}"
-                         data-nama="{{ $karya['nama'] }}"
-                         data-deskripsi="{{ $karya['deskripsi'] }}"
+                         data-id="{{ $d->id }}"
+                         data-kategori="{{ $d->kategori }}"
+                         data-nama="{{ $d->nama_karya }}"
+                         data-deskripsi="{{ $d->deskripsi }}"
                          data-gambar="{{ $urlAset }}"
                          data-file="{{ $namaBerkas }}"
-                         data-tipe="{{ $is3d ? '3d' : 'image' }}">
+                         data-tipe="{{ $is3d ? '3d' : 'image' }}"
+                         data-url-update="{{ route('desainer.portofolio.update', $d->id) }}">
                     <div class="ad-kotak-gambar">
                         @if ($is3d)
                             <model-viewer src="{{ $urlAset }}"
-                                          @if(!empty($karya['poster'])) poster="{{ asset('assets/' . $karya['poster']) }}" @endif
-                                          alt="{{ $karya['nama'] }}"
+                                          alt="{{ $d->nama_karya }}"
                                           camera-controls
                                           auto-rotate
                                           shadow-intensity="1"
                                           loading="lazy"></model-viewer>
                         @else
-                            <img src="{{ $urlAset }}" alt="{{ $karya['nama'] }}" loading="lazy">
+                            <img src="{{ $urlAset }}" alt="{{ $d->nama_karya }}" loading="lazy">
                         @endif
                         <span class="ad-lencana {{ $lencanaKelas }}">
-                            <i class="fa-solid {{ $karya['kategori'] === '3D Modelling' ? 'fa-cube' : 'fa-palette' }}"></i>
-                            {{ $karya['kategori'] }}
+                            <i class="fa-solid {{ $d->kategori === '3D Modelling' ? 'fa-cube' : 'fa-palette' }}"></i>
+                            {{ $d->kategori }}
                         </span>
                     </div>
 
                     <div class="ad-karya-isi">
-                        <strong title="{{ $karya['nama'] }}">{{ $karya['nama'] }}</strong>
-                        <small class="ad-karya-waktu">{{ $formatWaktu($karya['waktu']) }}</small>
+                        <strong title="{{ $d->nama_karya }}">{{ $d->nama_karya }}</strong>
+                        <small class="ad-karya-waktu">{{ $formatWaktu($d->created_at) }}</small>
                     </div>
 
                     <div class="ad-karya-aksi">
@@ -228,6 +154,14 @@
                             <span>Hapus</span>
                         </button>
                     </div>
+
+                    <form id="delete-form-{{ $d->id }}"
+                          action="{{ route('desainer.portofolio.hapus', $d->id) }}"
+                          method="POST"
+                          hidden>
+                        @csrf
+                        @method('DELETE')
+                    </form>
                 </article>
             @endforeach
         </div>
@@ -242,8 +176,15 @@
     {{-- ===== Modal 1: Tambah Karya (S3-7-a) & Modal 2: Ubah Karya (S3-7-b) ===== --}}
     @foreach (['tambah' => 'Tambah Karya', 'ubah' => 'Ubah Karya'] as $mode => $judulModal)
         <dialog class="ad-dlg" id="modal-{{ $mode }}" aria-labelledby="judul-modal-{{ $mode }}">
-            <form id="form-{{ $mode }}" action="#" method="POST" enctype="multipart/form-data" novalidate>
+            <form id="form-{{ $mode }}"
+                  action="{{ $mode === 'tambah' ? route('desainer.portofolio.simpan') : '' }}"
+                  method="POST"
+                  enctype="multipart/form-data"
+                  novalidate>
                 @csrf
+                @if ($mode === 'ubah')
+                    @method('PUT')
+                @endif
                 <input type="hidden" name="id_karya" value="">
 
                 <div class="ad-dlg-kepala">
@@ -273,23 +214,24 @@
                                 </span>
                             </label>
                         </div>
-                        <p class="ad-galat" data-galat="kategori"></p>
+                        <p class="ad-galat" data-galat="kategori">@error('kategori'){{ $message }}@enderror</p>
                     </fieldset>
 
                     {{-- Nama Karya --}}
                     <div class="ad-field">
                         <label for="nama-{{ $mode }}">Nama Karya</label>
                         <input type="text" id="nama-{{ $mode }}" name="nama" maxlength="90"
+                               value="{{ $mode === 'tambah' ? old('nama') : '' }}"
                                placeholder="Contoh: Poster Festival Musik / Render Interior Dapur">
-                        <p class="ad-galat" data-galat="nama"></p>
+                        <p class="ad-galat" data-galat="nama">@error('nama'){{ $message }}@enderror</p>
                     </div>
 
                     {{-- Deskripsi --}}
                     <div class="ad-field">
                         <label for="deskripsi-{{ $mode }}">Deskripsi</label>
                         <textarea id="deskripsi-{{ $mode }}" name="deskripsi" maxlength="350"
-                                  placeholder="Jelaskan konsep, teknik, atau detail karya portofolio ini..."></textarea>
-                        <p class="ad-galat" data-galat="deskripsi"></p>
+                                  placeholder="Jelaskan konsep, teknik, atau detail karya portofolio ini...">{{ $mode === 'tambah' ? old('deskripsi') : '' }}</textarea>
+                        <p class="ad-galat" data-galat="deskripsi">@error('deskripsi'){{ $message }}@enderror</p>
                     </div>
 
                     {{-- Gambar Atau Hasil render --}}
@@ -301,7 +243,7 @@
                             <small>Mendukung PNG, JPG, WEBP, SVG, atau model 3D (.GLB)</small>
                             <input type="file" name="gambar" accept="image/*,.glb,model/gltf-binary" class="ad-sr">
                         </label>
-                        <p class="ad-galat" data-galat="gambar"></p>
+                        <p class="ad-galat" data-galat="gambar">@error('gambar'){{ $message }}@enderror</p>
 
                         {{-- Pratinjau file baru yang dipilih --}}
                         <div class="ad-pratinjau" data-pratinjau-baru hidden>
@@ -340,8 +282,12 @@
 
     {{-- ===== Modal 3: Atur Ketersediaan (S3-8-a) ===== --}}
     <dialog class="ad-dlg kecil" id="modal-ketersediaan" aria-labelledby="judul-modal-ketersediaan">
-        <form id="form-ketersediaan" action="#" method="POST" novalidate>
+        <form id="form-ketersediaan"
+              action="{{ route('desainer.portofolio.ketersediaan') }}"
+              method="POST"
+              novalidate>
             @csrf
+            @method('PUT')
             <div class="ad-dlg-kepala">
                 <h2 id="judul-modal-ketersediaan">Atur Ketersediaan</h2>
                 <button type="button" class="ad-ikon" data-tutup aria-label="Tutup">
@@ -409,4 +355,41 @@
 
 @push('skrip')
     <script src="{{ asset('assets/js/desainer-portofolio.js') }}"></script>
+
+    @if (session('status'))
+        <script>
+            document.addEventListener('DOMContentLoaded', function () {
+                Swal.fire({
+                    toast: true,
+                    position: 'top-end',
+                    timer: 2800,
+                    timerProgressBar: true,
+                    showConfirmButton: false,
+                    icon: @json(session('status')['icon'] ?? 'success'),
+                    title: @json(session('status')['pesan'] ?? 'Berhasil.'),
+                    background: @json(session('status')['bg'] ?? '#9FED72'),
+                    color: @json(session('status')['teks'] ?? '#143601'),
+                    iconColor: @json(session('status')['teks'] ?? '#143601')
+                });
+            });
+        </script>
+    @endif
+
+    @if ($errors->any())
+        <script>
+            document.addEventListener('DOMContentLoaded', function () {
+                Swal.fire({
+                    icon: 'warning',
+                    title: 'Validasi Gagal',
+                    html: @json(implode('<br>', $errors->all())),
+                    background: '#FFCB56',
+                    color: '#3D2800',
+                    iconColor: '#3D2800',
+                    confirmButtonText: 'Mengerti',
+                    buttonsStyling: false,
+                    customClass: { confirmButton: 'ad-btn gelap' }
+                });
+            });
+        </script>
+    @endif
 @endpush
