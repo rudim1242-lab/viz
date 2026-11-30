@@ -1,37 +1,16 @@
 @extends('layout.publik')
 
 @php
-    $judul = 'Buat Pesanan — Viz3D Studio';
-
-    // ===== Data Dummy Katalog Layanan, Paket, Desainer, & Pembayaran (UI-First) =====
-    $katalogOrder = [
+    // Opsi referensi statis UI (jenis pekerjaan, format hasil, & saluran pembayaran) — seluruh layanan, harga, & desainer berasal dari Database
+    $opsiKategori = [
         'Desain Grafis' => [
             'jenis'  => ['Poster Acara / Festival', 'Banner Promosi / Sosmed', 'Logo & Identitas Brand', 'Ilustrasi & Artwork Digital'],
             'format' => ['PNG / JPG Resolusi Tinggi', 'PDF Siap Cetak + PNG', 'PSD / AI (Source File) + PNG'],
-            'paket'  => [
-                ['kode' => 'Basic',    'harga' => 75000,  'estimasi' => 2, 'revisi' => 1, 'ket' => '1 ukuran desain HD, 1x revisi, selesai 2 hari'],
-                ['kode' => 'Standard', 'harga' => 175000, 'estimasi' => 3, 'revisi' => 3, 'ket' => 'Desain utama + adaptasi ukuran, 3x revisi, PDF/PNG'],
-                ['kode' => 'Premium',  'harga' => 350000, 'estimasi' => 5, 'revisi' => 5, 'ket' => 'Paket lengkap + file sumber PSD/AI, 5x revisi'],
-            ],
         ],
         '3D Modelling' => [
             'jenis'  => ['3D Interior & Arsitektur', '3D Produk & Kemasan (.GLB)', '3D Karakter & Maskot', '3D Booth / Eksterior Bangunan'],
             'format' => ['PNG Render HD + .GLB Interaktif', '.BLEND / .OBJ + Tekstur PBR', 'Paket Lengkap (.BLEND, .GLB, Render 4K)'],
-            'paket'  => [
-                ['kode' => 'Basic',    'harga' => 150000, 'estimasi' => 3, 'revisi' => 1, 'ket' => '1 objek 3D sederhana, material dasar, 1x revisi'],
-                ['kode' => 'Standard', 'harga' => 350000, 'estimasi' => 4, 'revisi' => 3, 'ket' => 'Tekstur PBR lengkap + file WebGL .GLB, 3x revisi'],
-                ['kode' => 'Premium',  'harga' => 750000, 'estimasi' => 7, 'revisi' => 5, 'ket' => 'Adegan 3D kompleks + file .BLEND asli, 5x revisi'],
-            ],
         ],
-    ];
-
-    $daftarDesainerOrder = [
-        ['id' => 1, 'nama' => 'Raka Pratama',   'spesialisasi' => ['Desain Grafis', '3D Modelling'], 'status' => 'Tersedia', 'beban' => '2/4'],
-        ['id' => 2, 'nama' => 'Nadia Putri',    'spesialisasi' => ['Desain Grafis'],                 'status' => 'Tersedia', 'beban' => '1/4'],
-        ['id' => 3, 'nama' => 'Bagas Prakoso',  'spesialisasi' => ['3D Modelling'],                  'status' => 'Tersedia', 'beban' => '0/4'],
-        ['id' => 4, 'nama' => 'Sinta Maharani', 'spesialisasi' => ['Desain Grafis'],                 'status' => 'Tersedia', 'beban' => '1/4'],
-        ['id' => 5, 'nama' => 'Citra Lestari',  'spesialisasi' => ['3D Modelling'],                  'status' => 'Tersedia', 'beban' => '1/4'],
-        ['id' => 6, 'nama' => 'Dimas Arya',     'spesialisasi' => ['Desain Grafis'],                 'status' => 'Penuh',    'beban' => '4/4'],
     ];
 
     $metodeBayar = [
@@ -40,17 +19,28 @@
         'QRIS'          => ['QRIS Instan Viz3D (Semua Bank & E-Wallet)'],
     ];
 
-    $kategoriAwal = in_array(request()->query('kategori'), ['Desain Grafis', '3D Modelling'], true)
-        ? request()->query('kategori')
-        : 'Desain Grafis';
+    $layananJson = collect($layanan ?? [])->map(function ($row) {
+        return [
+            'id'       => (int) $row->id,
+            'kategori' => $row->kategori,
+            'nama'     => $row->nama_layanan,
+            'harga'    => (int) $row->harga,
+            'estimasi' => (int) $row->estimasi_hari,
+            'ket'      => $row->deskripsi,
+        ];
+    })->values()->all();
+
+    $suksesPesanan = session('pesanan_sukses');
 @endphp
 
 @section('konten')
 <main class="od-wrap" id="halamanBuatPesanan"
-      data-katalog='@json($katalogOrder)'
-      data-desainer='@json($daftarDesainerOrder)'
+      data-layanan='@json($layananJson)'
+      data-opsi='@json($opsiKategori)'
+      data-desainer='@json($desainer ?? [])'
       data-metode='@json($metodeBayar)'
-      data-kategori-awal="{{ $kategoriAwal }}">
+      data-kategori-awal="{{ old('kategori', $kategoriAwal ?? 'Desain Grafis') }}"
+      data-no-pesanan-sukses="{{ $suksesPesanan['no_pesanan'] ?? '' }}">
 
     <div class="od-card">
         {{-- Judul Kartu (Berubah menjadi "Pembayaran" di Langkah 5 sesuai Wireframe 4) --}}
@@ -80,7 +70,18 @@
             </li>
         </ol>
 
-        <form id="formWizardPesanan" action="#" method="POST" enctype="multipart/form-data" novalidate>
+        @if ($errors->any())
+            <div class="alert alert-danger border mb-3 small" role="alert">
+                <strong>Mohon periksa kembali isian pesanan Anda:</strong>
+                <ul class="mb-0 mt-1 ps-3">
+                    @foreach ($errors->all() as $err)
+                        <li>{{ $err }}</li>
+                    @endforeach
+                </ul>
+            </div>
+        @endif
+
+        <form id="formWizardPesanan" action="{{ route('pesanan.store') }}" method="POST" enctype="multipart/form-data" novalidate>
             @csrf
 
             {{-- ==================== LANGKAH 1: PILIH LAYANAN (S4-2-b) ==================== --}}
@@ -89,7 +90,7 @@
 
                 <div class="od-tile-dua">
                     <label class="od-pilih">
-                        <input type="radio" name="kategori" value="Desain Grafis" @checked($kategoriAwal === 'Desain Grafis')>
+                        <input type="radio" name="kategori" value="Desain Grafis" @checked(old('kategori', $kategoriAwal ?? 'Desain Grafis') === 'Desain Grafis')>
                         <span class="od-kotak od-tile">
                             <i class="fa-solid fa-palette"></i>
                             <span>
@@ -100,7 +101,7 @@
                     </label>
 
                     <label class="od-pilih">
-                        <input type="radio" name="kategori" value="3D Modelling" @checked($kategoriAwal === '3D Modelling')>
+                        <input type="radio" name="kategori" value="3D Modelling" @checked(old('kategori', $kategoriAwal ?? 'Desain Grafis') === '3D Modelling')>
                         <span class="od-kotak od-tile">
                             <i class="fa-solid fa-cube"></i>
                             <span>
@@ -117,7 +118,7 @@
                 </div>
 
                 <div class="od-field">
-                    <span class="od-label">Pilih Layanan (Paket)</span>
+                    <span class="od-label">Pilih Layanan (Paket Aktif Database)</span>
                     <div class="od-paket-grid" id="wadahPaketLayanan"></div>
                 </div>
 
@@ -134,20 +135,20 @@
 
                 <div class="od-field">
                     <label for="namaProyek">Nama Proyek</label>
-                    <input type="text" id="namaProyek" name="nama_proyek" maxlength="100"
+                    <input type="text" id="namaProyek" name="nama_proyek" maxlength="150" value="{{ old('nama_proyek') }}"
                            placeholder="Contoh: Poster Festival Musik Senja / Render Interior Dapur" required>
                 </div>
 
                 <div class="od-field">
                     <label for="deskripsiProyek">Deskripsi</label>
-                    <textarea id="deskripsiProyek" name="deskripsi" maxlength="600"
-                              placeholder="Jelaskan konsep, ukuran, gaya warna, teks yang dicantumkan, atau detail objek 3D..." required></textarea>
+                    <textarea id="deskripsiProyek" name="deskripsi" maxlength="2000"
+                              placeholder="Jelaskan konsep, ukuran, gaya warna, teks yang dicantumkan, atau detail objek 3D..." required>{{ old('deskripsi') }}</textarea>
                 </div>
 
                 <div class="od-dua">
                     <div class="od-field">
                         <label for="tenggatProyek">Tenggat Yang Diinginkan</label>
-                        <input type="date" id="tenggatProyek" name="tenggat" min="{{ date('Y-m-d', strtotime('+1 day')) }}" required>
+                        <input type="date" id="tenggatProyek" name="tenggat" value="{{ old('tenggat') }}" min="{{ date('Y-m-d', strtotime('+1 day')) }}" required>
                     </div>
                     <div class="od-field">
                         <label for="formatHasil">Format Hasil</label>
@@ -161,15 +162,15 @@
                     <div class="od-desainer">
                         <div class="od-seg">
                             <label class="od-pilih">
-                                <input type="radio" name="mode_desainer" value="Otomatis" checked>
+                                <input type="radio" name="mode_desainer" value="Otomatis" @checked(old('mode_desainer', 'Otomatis') === 'Otomatis')>
                                 <span class="od-kotak">Otomatis</span>
                             </label>
                             <label class="od-pilih">
-                                <input type="radio" name="mode_desainer" value="Pilih Sendiri">
+                                <input type="radio" name="mode_desainer" value="Pilih Sendiri" @checked(old('mode_desainer') === 'Pilih Sendiri')>
                                 <span class="od-kotak">Pilih Sendiri</span>
                             </label>
                         </div>
-                        <select id="pilihDesainer" name="nama_desainer" aria-label="Nama Desainer" disabled>
+                        <select id="pilihDesainer" name="id_desainer" aria-label="Nama Desainer" disabled>
                             <option value="">Dipilihkan otomatis oleh sistem</option>
                         </select>
                     </div>
@@ -191,20 +192,20 @@
                 <legend>Referensi</legend>
 
                 <div class="od-field">
-                    <span class="od-label">File Referensi (Opsional)</span>
+                    <span class="od-label">File Referensi (Opsional — JPG/PNG/PDF)</span>
                     <label class="od-drop" id="zonaFileReferensi">
                         <i class="fa-solid fa-cloud-arrow-up"></i>
                         <strong style="font-size:.9rem;">Klik atau seret file referensi ke sini</strong>
-                        <small>JPG, PNG, PDF, ZIP, atau .GLB (maks. 25 MB per file)</small>
-                        <input type="file" id="inputFileReferensi" name="file_referensi[]" multiple
-                               accept="image/*,.pdf,.zip,.rar,.glb" class="od-sr">
+                        <small>Format JPG, PNG, atau PDF (maks. 10 MB)</small>
+                        <input type="file" id="inputFileReferensi" name="file_referensi"
+                               accept=".jpg,.jpeg,.png,.pdf,image/jpeg,image/png,application/pdf" class="od-sr">
                     </label>
                     <ul class="od-berkas" id="daftarFileReferensi"></ul>
                 </div>
 
                 <div class="od-field">
                     <label for="linkReferensi">Link Referensi (Opsional)</label>
-                    <input type="url" id="linkReferensi" name="link_referensi"
+                    <input type="url" id="linkReferensi" name="link_referensi" value="{{ old('link_referensi') }}"
                            placeholder="https://drive.google.com/... atau tautan Pinterest / Figma">
                 </div>
 
@@ -263,7 +264,7 @@
 
                 <div class="od-metode">
                     <label class="od-pilih">
-                        <input type="radio" name="metode_bayar" value="Transfer Bank" checked>
+                        <input type="radio" name="metode_bayar" value="Transfer Bank" @checked(old('metode_bayar', 'Transfer Bank') === 'Transfer Bank')>
                         <span class="od-kotak">
                             <i class="fa-solid fa-building-columns"></i>
                             <strong>Transfer Bank</strong>
@@ -271,7 +272,7 @@
                     </label>
 
                     <label class="od-pilih">
-                        <input type="radio" name="metode_bayar" value="E-Wallet">
+                        <input type="radio" name="metode_bayar" value="E-Wallet" @checked(old('metode_bayar') === 'E-Wallet')>
                         <span class="od-kotak">
                             <i class="fa-solid fa-wallet"></i>
                             <strong>E-Wallet</strong>
@@ -279,7 +280,7 @@
                     </label>
 
                     <label class="od-pilih">
-                        <input type="radio" name="metode_bayar" value="QRIS">
+                        <input type="radio" name="metode_bayar" value="QRIS" @checked(old('metode_bayar') === 'QRIS')>
                         <span class="od-kotak">
                             <i class="fa-solid fa-qrcode"></i>
                             <strong>QRIS</strong>
@@ -315,7 +316,7 @@
         </form>
     </div>
 
-    {{-- ==================== POPUP PEMBAYARAN BERHASIL (Wireframe 4 Kanan Bawah) ==================== --}}
+    {{-- ==================== POPUP PEMBAYARAN BERHASIL (Wireframe 4 Kanan Bawah — Data Asli DB) ==================== --}}
     <dialog class="dlg-publik" id="modalBayarBerhasil" style="width:min(420px,calc(100vw - 2rem));" aria-labelledby="judulBayarBerhasil">
         <div class="dlg-publik__head" style="border-bottom:0;padding-bottom:0;">
             <span></span>
@@ -331,11 +332,16 @@
             <p class="text-secondary small mb-3">berikut merupakan No. Pesanan anda:</p>
 
             <div style="display:flex;align-items:center;justify-content:space-between;gap:.5rem;padding:.65rem .9rem;background:#f9fafb;border:1px solid #e5e7eb;border-radius:10px;margin-bottom:.6rem;">
-                <strong id="nomorPesananHasil" style="font-size:1.05rem;letter-spacing:.03em;color:#111827;">VIZ-20261130-001</strong>
+                <strong id="nomorPesananHasil" style="font-size:1.05rem;letter-spacing:.03em;color:#111827;">{{ $suksesPesanan['no_pesanan'] ?? '-' }}</strong>
                 <button type="button" class="btn-batal" id="btnSalinNoPesanan" style="min-height:32px;padding:0 .75rem;font-size:.8rem;">
                     <i class="fa-regular fa-copy"></i> Salin
                 </button>
             </div>
+            @if (!empty($suksesPesanan))
+                <small class="text-secondary d-block mb-1">
+                    Penugasan: <strong>{{ $suksesPesanan['desainer'] }}</strong> ({{ $suksesPesanan['status'] }})
+                </small>
+            @endif
             <small class="text-secondary d-block">Simpan nomor ini untuk melacak progres pesanan Anda secara real-time.</small>
         </div>
         <div class="dlg-publik__foot" style="justify-content:flex-start;">

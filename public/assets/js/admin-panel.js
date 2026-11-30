@@ -93,9 +93,7 @@
         const modalUbah = document.getElementById('modal-layanan-ubah');
         const formTambah = document.getElementById('form-layanan-tambah');
         const formUbah = document.getElementById('form-layanan-ubah');
-
-        let barisDiubah = null;
-        let idLayananBerikutnya = 20;
+        const formHapus = document.getElementById('formHapusLayananAdmin');
 
         function saringLayanan() {
             const kata = inputCari.value.trim().toLowerCase();
@@ -113,40 +111,16 @@
             kosongEl.hidden = tampil > 0;
         }
 
-        function isiBarisLayanan(tr, data) {
-            const kelasKat = data.kategori === '3D Modelling' ? 'd3' : 'grafis';
-            const ikonKat = data.kategori === '3D Modelling' ? 'fa-cube' : 'fa-palette';
+        function validasiFormLayanan(formEl) {
+            const nama = formEl.elements.nama.value.trim();
+            const deskripsi = formEl.elements.deskripsi.value.trim();
+            const harga = Number(formEl.elements.harga.value);
+            const estimasi = Number(formEl.elements.estimasi.value);
 
-            Object.assign(tr.dataset, {
-                id: data.id,
-                nama: data.nama,
-                deskripsi: data.deskripsi,
-                kategori: data.kategori,
-                harga: data.harga,
-                estimasi: data.estimasi
-            });
-
-            tr.innerHTML = `
-                <td class="nama" data-label="Layanan">
-                    <strong>${escapeHtml(data.nama)}</strong>
-                    <small>${escapeHtml(data.deskripsi)}</small>
-                </td>
-                <td data-label="Kategori">
-                    <span class="ad-lencana ${kelasKat}">
-                        <i class="fa-solid ${ikonKat}"></i>
-                        ${escapeHtml(data.kategori)}
-                    </span>
-                </td>
-                <td class="angka" data-label="Harga">
-                    <strong>${formatRupiah(data.harga)}</strong>
-                </td>
-                <td class="angka" data-label="Estimasi">
-                    ${escapeHtml(data.estimasi)} Hari
-                </td>
-                <td class="aksi" data-label="Aksi">
-                    <button type="button" class="ad-btn garis kecil" data-aksi-layanan="ubah">Ubah</button>
-                    <button type="button" class="ad-btn garis kecil" data-aksi-layanan="hapus">Hapus</button>
-                </td>`;
+            if (!nama || !deskripsi || !harga || harga < 1000 || !estimasi || estimasi < 1) {
+                return false;
+            }
+            return true;
         }
 
         inputCari.addEventListener('input', saringLayanan);
@@ -157,57 +131,13 @@
             bukaDialog(modalTambah);
         });
 
+        // Submit nyata POST ke CadminLayanan@store (hanya cegah jika input kosong/tidak valid)
         formTambah.addEventListener('submit', (e) => {
-            e.preventDefault();
-            const nama = formTambah.elements.nama.value.trim();
-            const deskripsi = formTambah.elements.deskripsi.value.trim();
-            const harga = Number(formTambah.elements.harga.value);
-            const estimasi = Number(formTambah.elements.estimasi.value);
-            const kategori = formTambah.querySelector('input[name="kategori"]:checked')?.value || 'Desain Grafis';
-
-            if (!nama || !deskripsi || !harga || !estimasi) {
-                notifPeringatan('Data Belum Lengkap', 'Mohon isi Nama Layanan, Deskripsi, Harga, dan Estimasi.');
-                return;
+            if (!validasiFormLayanan(formTambah)) {
+                e.preventDefault();
+                tutupDialog(modalTambah);
+                notifPeringatan('Data Belum Lengkap', 'Mohon isi Nama Layanan, Deskripsi, Harga (minimal Rp 1.000), dan Estimasi (minimal 1 hari).');
             }
-
-            const tr = document.createElement('tr');
-            tr.className = 'baru';
-            isiBarisLayanan(tr, {
-                id: idLayananBerikutnya++,
-                nama,
-                deskripsi,
-                kategori,
-                harga,
-                estimasi
-            });
-
-            tbody.prepend(tr);
-            tutupDialog(modalTambah);
-            saringLayanan();
-
-            // Popup Layanan Berhasil disimpan (Keluar / Tambah Lagi) sesuai Wireframe 1
-            Swal.fire({
-                icon: 'success',
-                title: 'Layanan Berhasil disimpan',
-                text: `"${nama}" telah ditambahkan ke katalog layanan.`,
-                showCancelButton: true,
-                confirmButtonText: 'Tambah Lagi',
-                cancelButtonText: 'Keluar',
-                reverseButtons: true,
-                buttonsStyling: false,
-                customClass: {
-                    popup: 'ad-swal-hapus',
-                    confirmButton: 'ad-btn utama',
-                    cancelButton: 'ad-btn garis'
-                }
-            }).then((res) => {
-                if (res.isConfirmed) {
-                    formTambah.reset();
-                    bukaDialog(modalTambah);
-                } else {
-                    toastSukses('Data Layanan Berhasil Disimpan', nama);
-                }
-            });
         });
 
         tbody.addEventListener('click', (e) => {
@@ -217,8 +147,8 @@
             if (!tr) return;
 
             if (btn.dataset.aksiLayanan === 'ubah') {
-                barisDiubah = tr;
                 const d = tr.dataset;
+                formUbah.action = d.urlUpdate || `/admin/layanan/${d.id}/update`;
                 formUbah.elements.id_layanan.value = d.id;
                 formUbah.elements.nama.value = d.nama;
                 formUbah.elements.deskripsi.value = d.deskripsi;
@@ -233,7 +163,7 @@
             if (btn.dataset.aksiLayanan === 'hapus') {
                 Swal.fire({
                     title: 'Hapus Layanan Ini ?',
-                    text: `"${tr.dataset.nama}" akan dihapus dari katalog layanan.`,
+                    text: `"${tr.dataset.nama}" akan dihapus permanen dari katalog layanan di database.`,
                     icon: 'question',
                     iconHtml: '<i class="fa-regular fa-trash-can"></i>',
                     showCloseButton: true,
@@ -248,44 +178,20 @@
                         cancelButton: 'ad-btn garis'
                     }
                 }).then((res) => {
-                    if (!res.isConfirmed) return;
-                    const namaHapus = tr.dataset.nama;
-                    tr.remove();
-                    saringLayanan();
-                    toastSukses('Data Layanan Berhasil Dihapus', namaHapus);
+                    if (!res.isConfirmed || !formHapus) return;
+                    formHapus.action = tr.dataset.urlHapus || `/admin/layanan/${tr.dataset.id}/hapus`;
+                    formHapus.submit();
                 });
             }
         });
 
+        // Submit nyata PUT ke CadminLayanan@update
         formUbah.addEventListener('submit', (e) => {
-            e.preventDefault();
-            if (!barisDiubah) return;
-
-            const nama = formUbah.elements.nama.value.trim();
-            const deskripsi = formUbah.elements.deskripsi.value.trim();
-            const harga = Number(formUbah.elements.harga.value);
-            const estimasi = Number(formUbah.elements.estimasi.value);
-            const kategori = formUbah.querySelector('input[name="kategori"]:checked')?.value || 'Desain Grafis';
-
-            if (!nama || !deskripsi || !harga || !estimasi) {
-                notifPeringatan('Data Belum Lengkap', 'Mohon lengkapi seluruh kolom layanan.');
-                return;
+            if (!validasiFormLayanan(formUbah)) {
+                e.preventDefault();
+                tutupDialog(modalUbah);
+                notifPeringatan('Data Belum Lengkap', 'Mohon lengkapi seluruh kolom layanan dengan benar.');
             }
-
-            isiBarisLayanan(barisDiubah, {
-                id: barisDiubah.dataset.id,
-                nama,
-                deskripsi,
-                kategori,
-                harga,
-                estimasi
-            });
-            barisDiubah.classList.add('baru');
-
-            tutupDialog(modalUbah);
-            barisDiubah = null;
-            saringLayanan();
-            toastSukses('Data Layanan Berhasil Disimpan', nama);
         });
     }
 
@@ -349,32 +255,21 @@
             kartuDihapus = btn.closest('.ad-karya');
             if (!kartuDihapus) return;
 
+            formHapus.action = kartuDihapus.dataset.urlHapus || `/admin/portofolio/${kartuDihapus.dataset.id}/hapus`;
             subHapus.textContent = `"${kartuDihapus.dataset.nama}" oleh ${kartuDihapus.dataset.desainer}`;
             inputAlasan.value = '';
             bukaDialog(modalHapus);
         });
 
+        // Submit nyata DELETE ke CadminPorto@destroy
         formHapus.addEventListener('submit', (e) => {
-            e.preventDefault();
-            if (!kartuDihapus) return;
-            const alasan = inputAlasan.value.trim() || 'Melanggar ketentuan konten portofolio Viz3D';
-            const namaKarya = kartuDihapus.dataset.nama;
-            const namaDesainer = kartuDihapus.dataset.desainer;
-
-            kartuDihapus.classList.add('keluar');
-            const target = kartuDihapus;
-            kartuDihapus = null;
-            tutupDialog(modalHapus);
-
-            setTimeout(() => {
-                target.remove();
-                saringDanUrutPorto();
-            }, 220);
-
-            toastSukses(
-                'Karya Portofolio Dihapus',
-                `Notifikasi alasan ("${alasan}") dikirim ke ${namaDesainer}.`
-            );
+            if (!kartuDihapus) {
+                e.preventDefault();
+                return;
+            }
+            if (!inputAlasan.value.trim()) {
+                inputAlasan.value = 'Melanggar ketentuan konten portofolio Viz3D';
+            }
         });
     }
 
@@ -387,6 +282,7 @@
         const ketStatus = document.getElementById('ketStatusChatbot');
         const waktuStatus = document.getElementById('waktuStatusChatbot');
         const btnToggleStatus = document.getElementById('btnToggleStatusChatbot');
+        const formToggleStatus = document.getElementById('formToggleStatusChatbot');
 
         const tbody = document.getElementById('tbodyFaqAdmin');
         const inputCari = document.getElementById('cariFaqAdmin');
@@ -397,18 +293,16 @@
         const modalUbah = document.getElementById('modal-chatbot-ubah');
         const formTambah = document.getElementById('form-chatbot-tambah');
         const formUbah = document.getElementById('form-chatbot-ubah');
+        const formHapusFaq = document.getElementById('formHapusFaqAdmin');
 
-        let barisFaqDiubah = null;
-        let idFaqBerikutnya = 20;
-
-        // S2-3-b: Toggle Status Aktif / Nonaktif Chatbot sesuai Wireframe 1
+        // S2-3-b: Toggle Status Aktif / Nonaktif Chatbot -> submit nyata PUT ke CadminBot@toggleStatus
         btnToggleStatus.addEventListener('click', () => {
             const sedangAktif = badgeStatus.dataset.aktif === '1';
             const aksiTeks = sedangAktif ? 'Nonaktifkan' : 'Aktifkan';
 
             Swal.fire({
                 title: 'Nonaktifkan/Aktifkan Chatbot',
-                text: `Apakah Anda yakin ingin ${aksiTeks.toLowerCase()} layanan Viz3D Assistant?`,
+                text: `Apakah Anda yakin ingin ${aksiTeks.toLowerCase()} layanan Viz3D Assistant? Perubahan langsung berlaku pada halaman Klien & Publik.`,
                 icon: 'question',
                 iconHtml: '<i class="fa-solid fa-power-off"></i>',
                 showCloseButton: true,
@@ -423,20 +317,8 @@
                     cancelButton: 'ad-btn garis'
                 }
             }).then((res) => {
-                if (!res.isConfirmed) return;
-                const statusBaru = !sedangAktif;
-                badgeStatus.dataset.aktif = statusBaru ? '1' : '0';
-                badgeStatus.textContent = statusBaru ? 'Aktif' : 'Nonaktif';
-                badgeStatus.className = 'ad-titik ' + (statusBaru ? 'aktif' : 'mati');
-                ketStatus.textContent = statusBaru
-                    ? 'Viz3D Assistant saat ini dapat diakses oleh Pengunjung & Klien untuk konsultasi paket layanan.'
-                    : 'Viz3D Assistant sedang dinonaktifkan sementara untuk pemeliharaan basis pengetahuan.';
-                waktuStatus.textContent = waktuSekarang();
-
-                toastSukses(
-                    'Status Chatbot Diperbarui',
-                    `Viz3D Assistant sekarang berstatus ${statusBaru ? 'Aktif' : 'Nonaktif'}.`
-                );
+                if (!res.isConfirmed || !formToggleStatus) return;
+                formToggleStatus.submit();
             });
         });
 
@@ -455,29 +337,6 @@
             kosongEl.hidden = tampil > 0;
         }
 
-        function isiBarisFaq(tr, data) {
-            Object.assign(tr.dataset, {
-                id: data.id,
-                pertanyaan: data.pertanyaan,
-                jawaban: data.jawaban
-            });
-
-            tr.innerHTML = `
-                <td class="tanya" data-label="Pertanyaan">
-                    <strong>${escapeHtml(data.pertanyaan || '(Tanpa pertanyaan spesifik)')}</strong>
-                </td>
-                <td class="jawab" data-label="Jawaban">
-                    <span>${escapeHtml(data.jawaban)}</span>
-                </td>
-                <td class="angka" data-label="Diperbarui">
-                    ${waktuSekarang()}
-                </td>
-                <td class="aksi" data-label="Aksi">
-                    <button type="button" class="ad-btn garis kecil" data-aksi-faq="ubah">Ubah</button>
-                    <button type="button" class="ad-btn garis kecil" data-aksi-faq="hapus">Hapus</button>
-                </td>`;
-        }
-
         inputCari.addEventListener('input', saringFaq);
 
         document.getElementById('btnBukaTambahChatbot').addEventListener('click', () => {
@@ -485,28 +344,14 @@
             bukaDialog(modalTambah);
         });
 
+        // Submit nyata POST ke CadminBot@store
         formTambah.addEventListener('submit', (e) => {
-            e.preventDefault();
-            const pertanyaan = formTambah.elements.pertanyaan.value.trim();
             const jawaban = formTambah.elements.jawaban.value.trim();
-
             if (!jawaban) {
+                e.preventDefault();
+                tutupDialog(modalTambah);
                 notifPeringatan('Jawaban Wajib Diisi', 'Mohon isi Jawaban yang diinginkan untuk ChatBot.');
-                return;
             }
-
-            const tr = document.createElement('tr');
-            tr.className = 'baru';
-            isiBarisFaq(tr, {
-                id: idFaqBerikutnya++,
-                pertanyaan: pertanyaan || 'Pertanyaan Umum Layanan Viz3D',
-                jawaban
-            });
-
-            tbody.prepend(tr);
-            tutupDialog(modalTambah);
-            saringFaq();
-            toastSukses('Data Chatbot Berhasil Disimpan', 'Pertanyaan, Jawaban');
         });
 
         tbody.addEventListener('click', (e) => {
@@ -516,7 +361,7 @@
             if (!tr) return;
 
             if (btn.dataset.aksiFaq === 'ubah') {
-                barisFaqDiubah = tr;
+                formUbah.action = tr.dataset.urlUpdate || `/admin/chatbot/${tr.dataset.id}/update`;
                 formUbah.elements.id_faq.value = tr.dataset.id;
                 formUbah.elements.pertanyaan.value = tr.dataset.pertanyaan;
                 formUbah.elements.jawaban.value = tr.dataset.jawaban;
@@ -526,7 +371,7 @@
             if (btn.dataset.aksiFaq === 'hapus') {
                 Swal.fire({
                     title: 'Hapus Data Chatbot Ini ?',
-                    text: `"${tr.dataset.pertanyaan}" akan dihapus dari basis pengetahuan ChatBot.`,
+                    text: `"${tr.dataset.pertanyaan}" akan dihapus permanen dari database ChatBot.`,
                     icon: 'question',
                     iconHtml: '<i class="fa-regular fa-trash-can"></i>',
                     showCloseButton: true,
@@ -541,37 +386,21 @@
                         cancelButton: 'ad-btn garis'
                     }
                 }).then((res) => {
-                    if (!res.isConfirmed) return;
-                    tr.remove();
-                    saringFaq();
-                    toastSukses('Data Chatbot Berhasil Dihapus', '');
+                    if (!res.isConfirmed || !formHapusFaq) return;
+                    formHapusFaq.action = tr.dataset.urlHapus || `/admin/chatbot/${tr.dataset.id}/hapus`;
+                    formHapusFaq.submit();
                 });
             }
         });
 
+        // Submit nyata PUT ke CadminBot@update
         formUbah.addEventListener('submit', (e) => {
-            e.preventDefault();
-            if (!barisFaqDiubah) return;
-
-            const pertanyaan = formUbah.elements.pertanyaan.value.trim();
             const jawaban = formUbah.elements.jawaban.value.trim();
-
             if (!jawaban) {
+                e.preventDefault();
+                tutupDialog(modalUbah);
                 notifPeringatan('Jawaban Wajib Diisi', 'Mohon isi Jawaban yang diinginkan.');
-                return;
             }
-
-            isiBarisFaq(barisFaqDiubah, {
-                id: barisFaqDiubah.dataset.id,
-                pertanyaan: pertanyaan || 'Pertanyaan Umum Layanan Viz3D',
-                jawaban
-            });
-            barisFaqDiubah.classList.add('baru');
-
-            tutupDialog(modalUbah);
-            barisFaqDiubah = null;
-            saringFaq();
-            toastSukses('Data Chatbot Berhasil Disimpan', 'Pertanyaan, Jawaban');
         });
     }
 
@@ -587,6 +416,7 @@
 
         const modalTinjau = document.getElementById('modalTinjauDesainer');
         const formTinjau = document.getElementById('formTinjauDesainer');
+        const formTolak = document.getElementById('formTolakDesainerAdmin');
         const wadahSampel = document.getElementById('wadahSampelTinjau');
         let barisDitinjau = null;
 
@@ -617,6 +447,7 @@
             const spes = JSON.parse(d.spesialisasi || '[]');
             const sampel = JSON.parse(d.sampel || '[]');
 
+            formTinjau.action = d.urlSetujui || `/admin/verifikasi-desainer/${d.id}/setujui`;
             document.getElementById('tinjauNama').value = d.nama;
             document.getElementById('tinjauWa').value = d.whatsapp;
             document.getElementById('tinjauEmail').value = d.email;
@@ -629,51 +460,54 @@
                 kotak.style.opacity = aktif ? '1' : '.45';
             });
 
-            wadahSampel.innerHTML = sampel.map((s) => `
-                <div style="position:relative;aspect-ratio:4/3;border-radius:10px;overflow:hidden;border:1px solid #e6e6ea;background:#ececef;">
-                    <img src="${s.url}" alt="${escapeHtml(s.judul)}" style="width:100%;height:100%;object-fit:cover;">
-                    <a href="${s.url}" download="${escapeHtml(s.judul)}" target="_blank"
-                       title="Unduh / Lihat ${escapeHtml(s.judul)}"
-                       style="position:absolute;top:6px;right:6px;width:28px;height:28px;border-radius:50%;background:rgba(0,0,0,.78);color:#fff;display:grid;place-items:center;text-decoration:none;font-size:.78rem;">
-                        <i class="fa-solid fa-arrow-down"></i>
-                    </a>
-                </div>
-            `).join('');
+            if (sampel.length === 0) {
+                wadahSampel.innerHTML = '<div style="grid-column:1/-1;font-size:.84rem;color:#6b7280;">Tidak ada berkas sampel portofolio terlampir.</div>';
+            } else {
+                wadahSampel.innerHTML = sampel.map((s) => {
+                    const isGambar = /\.(jpe?g|png|webp|gif)$/i.test(s.url || '');
+                    const isiPratinjau = isGambar
+                        ? `<img src="${s.url}" alt="${escapeHtml(s.judul)}" style="width:100%;height:100%;object-fit:cover;">`
+                        : `<div style="width:100%;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:.5rem;text-align:center;color:#374151;gap:.25rem;">
+                               <i class="fa-regular fa-file-lines" style="font-size:1.35rem;color:#6b7280;"></i>
+                               <span style="font-size:.72rem;word-break:break-word;line-height:1.25;">${escapeHtml(s.judul)}</span>
+                           </div>`;
+
+                    return `
+                        <div style="position:relative;aspect-ratio:4/3;border-radius:10px;overflow:hidden;border:1px solid #e6e6ea;background:#f9fafb;">
+                            ${isiPratinjau}
+                            <a href="${s.url}" download="${escapeHtml(s.judul)}" target="_blank" rel="noopener"
+                               title="Unduh / Lihat ${escapeHtml(s.judul)}"
+                               style="position:absolute;top:6px;right:6px;width:28px;height:28px;border-radius:50%;background:rgba(17,24,39,.82);color:#fff;display:grid;place-items:center;text-decoration:none;font-size:.76rem;">
+                                <i class="fa-solid fa-arrow-down"></i>
+                            </a>
+                        </div>
+                    `;
+                }).join('');
+            }
 
             bukaDialog(modalTinjau);
         });
 
-        // Setujui Akun Desainer Freelance
+        // Setujui Akun Desainer Freelance -> submit nyata PUT ke CadminVerifikasi@setujui
         formTinjau.addEventListener('submit', (e) => {
-            e.preventDefault();
-            if (!barisDitinjau) return;
-
             const komisi = Number(document.getElementById('tinjauKomisi').value);
-            if (!komisi || komisi < 1 || komisi > 100) {
-                notifPeringatan('Komisi Tidak Valid', 'Masukkan persentase bagi hasil/komisi antara 1% hingga 100%.');
-                return;
+            if (!komisi || komisi < 10 || komisi > 95) {
+                e.preventDefault();
+                tutupDialog(modalTinjau);
+                notifPeringatan('Komisi Tidak Valid', 'Masukkan persentase bagi hasil/komisi antara 10% hingga 95%.');
             }
-
-            const nama = barisDitinjau.dataset.nama;
-            barisDitinjau.remove();
-            barisDitinjau = null;
-            tutupDialog(modalTinjau);
-            saringVerifikasi();
-
-            toastSukses(
-                'Akun Desainer Disetujui',
-                `${nama} aktif sebagai Desainer Freelance (Komisi ${komisi}%). Notifikasi Website & WhatsApp terkirim.`
-            );
         });
 
-        // Tolak Pendaftaran Desainer Freelance
+        // Tolak Pendaftaran Desainer Freelance -> submit nyata PUT ke CadminVerifikasi@tolak
         document.getElementById('btnTolakDesainer').addEventListener('click', () => {
-            if (!barisDitinjau) return;
+            if (!barisDitinjau || !formTolak) return;
             const nama = barisDitinjau.dataset.nama;
+            const urlTolak = barisDitinjau.dataset.urlTolak || `/admin/verifikasi-desainer/${barisDitinjau.dataset.id}/tolak`;
 
+            tutupDialog(modalTinjau);
             Swal.fire({
                 title: 'Tolak Pendaftaran Desainer?',
-                text: `Pengajuan akun Desainer Freelance "${nama}" akan ditolak dan diberitahukan via Website & WhatsApp.`,
+                text: `Pengajuan akun Desainer Freelance "${nama}" akan ditolak dan status akun diperbarui di database.`,
                 icon: 'warning',
                 background: '#FFCB56',
                 color: '#3D2800',
@@ -685,13 +519,12 @@
                 buttonsStyling: false,
                 customClass: { confirmButton: 'ad-btn bahaya', cancelButton: 'ad-btn garis' }
             }).then((res) => {
-                if (!res.isConfirmed) return;
-                barisDitinjau.remove();
-                barisDitinjau = null;
-                tutupDialog(modalTinjau);
-                saringVerifikasi();
-
-                toastSukses('Pengajuan Desainer Ditolak', `Notifikasi penolakan dikirim ke ${nama}.`);
+                if (!res.isConfirmed) {
+                    bukaDialog(modalTinjau);
+                    return;
+                }
+                formTolak.action = urlTolak;
+                formTolak.submit();
             });
         });
     }

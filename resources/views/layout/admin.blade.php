@@ -157,6 +157,33 @@
                 });
             });
         }
+        @if (session('status'))
+            Swal.fire({
+                icon: @json(session('status')['icon'] ?? 'success'),
+                title: @json(session('status')['judul'] ?? 'Berhasil'),
+                text: @json(session('status')['pesan'] ?? ''),
+                background: @json((session('status')['icon'] ?? 'success') === 'success' ? '#9FED72' : '#FFCB56'),
+                color: @json((session('status')['icon'] ?? 'success') === 'success' ? '#143601' : '#3D2800'),
+                iconColor: @json((session('status')['icon'] ?? 'success') === 'success' ? '#143601' : '#3D2800'),
+                confirmButtonText: 'Oke',
+                buttonsStyling: false,
+                customClass: { confirmButton: 'ad-btn gelap' }
+            });
+        @endif
+
+        @if ($errors->any())
+            Swal.fire({
+                icon: 'warning',
+                title: 'Validasi Gagal',
+                html: @json('<ul style="text-align:left;margin:0;padding-left:1.2rem;">' . collect($errors->all())->map(fn ($e) => '<li>' . e($e) . '</li>')->implode('') . '</ul>'),
+                background: '#FFCB56',
+                color: '#3D2800',
+                iconColor: '#3D2800',
+                confirmButtonText: 'Perbaiki',
+                buttonsStyling: false,
+                customClass: { confirmButton: 'ad-btn gelap' }
+            });
+        @endif
     });
 </script>
 @stack('skrip')

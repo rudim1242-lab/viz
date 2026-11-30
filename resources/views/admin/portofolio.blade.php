@@ -3,83 +3,43 @@
 @section('judul', 'Kelola Portofolio')
 
 @php
-    // Data Dummy Portofolio Seluruh Desainer untuk Pengawasan Admin (S2-2-c & S2-2-d)
-    $daftarPortofolioAdmin = [
-        [
-            'id'        => 1,
-            'kategori'  => 'Desain Grafis',
-            'nama'      => 'Poster Time Management — Don\'t Waste Your Time',
-            'desainer'  => 'Raka Pratama',
-            'file'      => 'images/Dontwsteyourtime.png',
-            'tipe'      => 'image',
-            'waktu'     => '2026-11-28 14:20',
-        ],
-        [
-            'id'        => 2,
-            'kategori'  => '3D Modelling',
-            'nama'      => 'Visualisasi 3D Interior Ruang Dapur Modern',
-            'desainer'  => 'Bagas Prakoso',
-            'file'      => 'images/ruang_dapur.png',
-            'tipe'      => 'image',
-            'waktu'     => '2026-11-27 10:15',
-        ],
-        [
-            'id'        => 3,
-            'kategori'  => '3D Modelling',
-            'nama'      => 'Model 3D Interaktif Karakter Udin Man (.GLB)',
-            'desainer'  => 'Raka Pratama',
-            'file'      => '3D/udin_man.glb',
-            'poster'    => 'images/udin_man.png',
-            'tipe'      => '3d',
-            'waktu'     => '2026-11-25 16:40',
-        ],
-        [
-            'id'        => 4,
-            'kategori'  => 'Desain Grafis',
-            'nama'      => 'Poster Retro Circle Artwork — KODAK',
-            'desainer'  => 'Nadia Putri',
-            'file'      => 'images/ripa_ahay.png',
-            'tipe'      => 'image',
-            'waktu'     => '2026-11-23 11:05',
-        ],
-        [
-            'id'        => 5,
-            'kategori'  => 'Desain Grafis',
-            'nama'      => 'Poster Kampanye Sosial & Edukasi MBG',
-            'desainer'  => 'Sinta Maharani',
-            'file'      => 'images/MBG.png',
-            'tipe'      => 'image',
-            'waktu'     => '2026-11-20 09:30',
-        ],
-        [
-            'id'        => 6,
-            'kategori'  => '3D Modelling',
-            'nama'      => '3D Render Eksterior Bangunan Komersial',
-            'desainer'  => 'Bagas Prakoso',
-            'file'      => 'images/bangunan.png',
-            'tipe'      => 'image',
-            'waktu'     => '2026-11-18 19:50',
-        ],
-        [
-            'id'        => 7,
-            'kategori'  => 'Desain Grafis',
-            'nama'      => 'Poster Promosi Udin Sirup On Sale',
-            'desainer'  => 'Nadia Putri',
-            'file'      => 'images/UDIN.png',
-            'tipe'      => 'image',
-            'waktu'     => '2026-11-14 13:25',
-        ],
-        [
-            'id'        => 8,
-            'kategori'  => '3D Modelling',
-            'nama'      => 'Model 3D Kemasan Produk Botol (.GLB)',
-            'desainer'  => 'Citra Lestari',
-            'file'      => '3D/botol.glb',
-            'poster'    => 'images/donut.png',
-            'tipe'      => '3d',
-            'waktu'     => '2026-11-10 08:45',
-        ],
-    ];
+    // Helper aman untuk membangun URL gambar/file karya (menangani uploads/..., assets/..., http..., atau nama file polos)
+    $bangunUrlKarya = function (?string $path): string {
+        $p = ltrim(trim((string) $path), '/');
+        if ($p === '') {
+            return asset('assets/images/ruang_dapur.png');
+        }
+        if (str_starts_with($p, 'http://') || str_starts_with($p, 'https://')) {
+            return $p;
+        }
+        if (str_starts_with($p, 'uploads/') || str_starts_with($p, 'assets/') || str_starts_with($p, 'storage/')) {
+            return asset($p);
+        }
+        if (str_starts_with($p, 'images/') || str_starts_with($p, '3D/')) {
+            return asset('assets/' . $p);
+        }
+        return asset('uploads/portofolio/' . $p);
+    };
+
+    $fallbackGambar = asset('assets/images/ruang_dapur.png');
+
+    // Data Portofolio Seluruh Desainer dari Basis Data (S2-2-c & S2-2-d)
+    $daftarPortofolioAdmin = collect($daftarPortofolioDb ?? [])->map(function ($row) use ($bangunUrlKarya) {
+        $fileAsli = (string) ($row->gambar_karya ?? $row->file_karya ?? '');
+        $is3d = ($row->tipe_file ?? '') === '3d'
+            || str_ends_with(strtolower($fileAsli), '.glb')
+            || str_ends_with(strtolower($fileAsli), '.gltf');
+
+        return [
+            'id'        => $row->id,
+            'kategori'  => $row->kategori ?? 'Desain Grafis',
+            'nama'      => $row->nama_karya ?? '-',
+            'desainer'  => $row->nama_desainer ?? 'Desainer Viz3D',
+            'url'       => $bangunUrlKarya($fileAsli),
+            'tipe'      => $is3d ? '3d' : 'image',
+            'waktu'     => $row->created_at ?? now(),
+        ];
+    })->all();
 
     $daftarNamaDesainer = collect($daftarPortofolioAdmin)->pluck('desainer')->unique()->values()->all();
     $formatWaktu = fn ($w) => \Carbon\Carbon::parse($w)->locale('id')->translatedFormat('d M Y, H:i');
@@ -130,7 +90,7 @@
             @foreach ($daftarPortofolioAdmin as $karya)
                 @php
                     $is3d = $karya['tipe'] === '3d';
-                    $urlAset = asset('assets/' . $karya['file']);
+                    $urlAset = $karya['url'];
                     $kelasKat = $karya['kategori'] === '3D Modelling' ? 'd3' : 'grafis';
                     $ikonKat = $karya['kategori'] === '3D Modelling' ? 'fa-cube' : 'fa-palette';
                 @endphp
@@ -139,16 +99,20 @@
                          data-nama="{{ $karya['nama'] }}"
                          data-desainer="{{ $karya['desainer'] }}"
                          data-kategori="{{ $karya['kategori'] }}"
-                         data-waktu="{{ $karya['waktu'] }}">
+                         data-gambar="{{ $urlAset }}"
+                         data-waktu="{{ $karya['waktu'] }}"
+                         data-url-hapus="{{ route('admin.portofolio.hapus', $karya['id']) }}">
                     <div class="ad-kotak-gambar">
                         @if ($is3d)
                             <model-viewer src="{{ $urlAset }}"
-                                          @if(!empty($karya['poster'])) poster="{{ asset('assets/' . $karya['poster']) }}" @endif
                                           alt="{{ $karya['nama'] }}"
                                           camera-controls
                                           auto-rotate></model-viewer>
                         @else
-                            <img src="{{ $urlAset }}" alt="{{ $karya['nama'] }}" loading="lazy">
+                            <img src="{{ $urlAset }}"
+                                 alt="{{ $karya['nama'] }}"
+                                 loading="lazy"
+                                 onerror="this.onerror=null;this.src='{{ $fallbackGambar }}';">
                         @endif
 
                         <span class="ad-lencana {{ $kelasKat }}">
@@ -173,7 +137,7 @@
             @endforeach
         </div>
 
-        <div class="ad-kosong" id="kosongPortoAdmin" hidden>
+        <div class="ad-kosong" id="kosongPortoAdmin" @if(count($daftarPortofolioAdmin) > 0) hidden @endif>
             <i class="fa-regular fa-folder-open"></i>
             <strong>Tidak ada karya portofolio yang cocok</strong>
             <p>Ubah filter desainer, kategori, atau kata kunci pencarian.</p>
@@ -182,7 +146,9 @@
 
     {{-- ===== Modal Konfirmasi Hapus Karya Tidak Pantas (Wireframe 1 Kanan Atas) ===== --}}
     <dialog class="ad-dlg kecil" id="modalHapusPortoAdmin" aria-labelledby="judulHapusPortoAdmin">
-        <form id="formHapusPortoAdmin" action="#" method="POST" novalidate>
+        <form id="formHapusPortoAdmin" action="" method="POST" novalidate>
+            @csrf
+            @method('DELETE')
             <div class="ad-dlg-kepala" style="border-bottom:0;padding-bottom:0;">
                 <span></span>
                 <button type="button" class="ad-ikon" data-tutup-dlg aria-label="Tutup">

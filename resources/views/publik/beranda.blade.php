@@ -1,84 +1,13 @@
 @extends('layout.publik')
 
 @php
-    $judul = 'Viz3D — Informasi Layanan, Portofolio & Virtual Assistant';
-
-    // Data Dummy Statistik Studio
-    $statistik = [
-        ['angka' => 120, 'akhiran' => '+', 'label' => 'Projek Selesai'],
-        ['angka' => 80,  'akhiran' => '+', 'label' => 'Klien Puas'],
-        ['angka' => 3,   'akhiran' => ' Tahun', 'label' => 'Tahun Perjalanan'],
-        ['angka' => 15,  'akhiran' => '+', 'label' => 'Desainer & 3D Artist'],
-    ];
-
-    // Data Dummy Review Para Desainer & 3D Artist
-    $daftarReview = [
-        [
-            'bintang'  => 5,
-            'judul'    => 'Hasil Render 3D Sangat Detail & Tepat Waktu',
-            'isi'      => 'Visualisasi interior dapur kami terlihat sangat nyata. Revisi cepat dan komunikasi desainer sangat responsif.',
-            'klien'    => 'Andi Wijaya',
-            'tanggal'  => '24 Nov 2026',
-            'desainer' => 'Raka Pratama',
-        ],
-        [
-            'bintang'  => 5,
-            'judul'    => 'Desain Poster Festival Langsung Sold Out!',
-            'isi'      => 'Komposisi warna dan tipografi poster sangat eye-catching di Instagram. Sangat merekomendasikan Viz3D.',
-            'klien'    => 'kania.event',
-            'tanggal'  => '20 Nov 2026',
-            'desainer' => 'Nadia Putri',
-        ],
-        [
-            'bintang'  => 4,
-            'judul'    => 'Model 3D Produk .GLB Ringan untuk Website',
-            'isi'      => 'File GLB hasil modelling bisa langsung dipasang di katalog web kami dengan rotasi 360 derajat yang mulus.',
-            'klien'    => 'Budi Santoso',
-            'tanggal'  => '15 Nov 2026',
-            'desainer' => 'Bagas Prakoso',
-        ],
-        [
-            'bintang'  => 5,
-            'judul'    => 'Branding & Banner Kampanye Sangat Profesional',
-            'isi'      => 'Brief kami diterjemahkan dengan sangat rapi. Paket Standard sudah dapat file master resolusi tinggi.',
-            'klien'    => 'Mira Lestari',
-            'tanggal'  => '10 Nov 2026',
-            'desainer' => 'Dimas Arya',
-        ],
-        [
-            'bintang'  => 3,
-            'judul'    => 'Kualitas Bagus, Sempat Revisi Warna 1 Kali',
-            'isi'      => 'Secara keseluruhan hasil akhir memuaskan setelah penyesuaian tone warna pada tahap revisi.',
-            'klien'    => 'Hendra Kusuma',
-            'tanggal'  => '04 Nov 2026',
-            'desainer' => 'Sinta Maharani',
-        ],
-        [
-            'bintang'  => 4,
-            'judul'    => 'Karakter Maskot 3D Sesuai Ekspektasi Tim',
-            'isi'      => 'Detail proporsi karakter maskot sangat rapi dan siap dibawa ke tahap rigging berikutnya.',
-            'klien'    => 'Studio Karsa',
-            'tanggal'  => '29 Okt 2026',
-            'desainer' => 'Citra Lestari',
-        ],
-    ];
-
-    // Data Dummy Tim Desainer & 3D Artist Kami
-    $daftarDesainer = [
-        ['nama' => 'Raka Pratama',   'spesialisasi' => 'Desain Grafis & 3D Modelling', 'rating' => '4.9 (42 ulasan)', 'foto' => 'images/pekerja1.jpg', 'status' => 'Tersedia'],
-        ['nama' => 'Nadia Putri',    'spesialisasi' => 'Desain Grafis & Branding',     'rating' => '4.9 (38 ulasan)', 'foto' => 'images/cewe1.jpg',    'status' => 'Tersedia'],
-        ['nama' => 'Bagas Prakoso',  'spesialisasi' => '3D Architecture & Interior',   'rating' => '4.8 (31 ulasan)', 'foto' => 'images/pekerja2.jpg', 'status' => 'Tersedia'],
-        ['nama' => 'Sinta Maharani', 'spesialisasi' => 'Ilustrasi & Poster Kampanye',  'rating' => '4.8 (27 ulasan)', 'foto' => 'images/cewe2.jpg',    'status' => 'Tersedia'],
-        ['nama' => 'Dimas Arya',     'spesialisasi' => 'Key-Art & Banner Komersial',   'rating' => '4.9 (29 ulasan)', 'foto' => 'images/pekerja3.jpg', 'status' => 'Tersedia'],
-        ['nama' => 'Citra Lestari',  'spesialisasi' => '3D Product & Character (.GLB)','rating' => '4.9 (24 ulasan)', 'foto' => 'images/cewe3.jpg',    'status' => 'Tersedia'],
-        ['nama' => 'Fajar Nugroho',  'spesialisasi' => '3D Environment & Booth',       'rating' => '4.7 (19 ulasan)', 'foto' => 'images/pekerja4.jpg', 'status' => 'Tersedia'],
-        ['nama' => 'Reza Mahendra',  'spesialisasi' => 'Motion & Visual Identity',     'rating' => '4.8 (21 ulasan)', 'foto' => 'images/pekerja5.png', 'status' => 'Tersedia'],
-    ];
+    $formatRupiah = fn ($angka) => 'Rp ' . number_format((int) $angka, 0, ',', '.');
+    $porto3dUtama = $porto3d->first(fn ($p) => ($p->tipe_file ?? '') === '3d') ?? $porto3d->first();
 @endphp
 
 @section('konten')
 
-    {{-- ==================== 1. HERO & CAROUSEL (Welcome, User) ==================== --}}
+    {{-- ==================== 1. HERO & CAROUSEL ==================== --}}
     <section class="hero" id="beranda" aria-label="Hero Viz3D">
         <div class="hero-wrap">
             <div id="heroCarouselViz3D" class="carousel slide carousel-fade" data-bs-ride="carousel" data-bs-interval="4800">
@@ -109,7 +38,7 @@
         </div>
     </section>
 
-    {{-- ==================== 2. STATISTIK STUDIO (4 Kotak Wireframe 3) ==================== --}}
+    {{-- ==================== 2. STATISTIK STUDIO (4 Kotak Wireframe 3 — Data DB) ==================== --}}
     <section class="statbar" aria-label="Statistik Studio Viz3D">
         <div class="statbar__wrap">
             @foreach ($statistik as $idx => $st)
@@ -123,11 +52,11 @@
         </div>
     </section>
 
-    {{-- ==================== 3. INFORMASI LAYANAN (S5-1-a & S4-1-a) ==================== --}}
+    {{-- ==================== 3. INFORMASI LAYANAN (S5-1-a & S4-1-a — Data DB katalog_layanan) ==================== --}}
     <section class="info-jasa container" id="layanan" aria-labelledby="judulInfoLayanan">
         <h2 class="judul-seksi" id="judulInfoLayanan">Informasi Layanan</h2>
         <p class="intro-seksi mx-auto">
-            Pilih layanan kreatif sesuai kebutuhan brand, promosi acara, maupun visualisasi produk dan arsitektur 3D Anda.
+            Pilih layanan kreatif aktif dari katalog Viz3D sesuai kebutuhan brand, promosi acara, maupun visualisasi produk dan arsitektur 3D Anda.
         </p>
 
         <div class="row g-4 justify-content-center">
@@ -136,15 +65,27 @@
                 <article class="kartu-info">
                     <img src="{{ asset('assets/images/Dontwsteyourtime.png') }}" alt="Layanan Desain Grafis">
                     <div class="isi text-start">
-                        <h3>Desain Grafis</h3>
-                        <p class="text-secondary">
-                            Layanan pembuatan visual kreatif siap cetak maupun publikasi digital, mulai dari poster acara,
-                            banner promosi kampanye, identitas logo, hingga konten media sosial.
-                        </p>
+                        <div class="d-flex align-items-center justify-content-between gap-2 mb-1">
+                            <h3 class="mb-0">Desain Grafis</h3>
+                            <span class="badge text-bg-light border">{{ $layananGrafis->count() }} Paket Aktif</span>
+                        </div>
+                        @if ($layananGrafis->isNotEmpty())
+                            <p class="text-secondary mb-2">
+                                {{ $layananGrafis->first()->deskripsi }}
+                            </p>
+                            <div class="small fw-semibold mb-2">
+                                Mulai dari <span class="oranye">{{ $formatRupiah($layananGrafis->min('harga')) }}</span>
+                                &bull; Estimasi {{ $layananGrafis->min('estimasi_hari') }} hari
+                            </div>
+                        @else
+                            <p class="text-secondary">
+                                Belum ada paket layanan Desain Grafis aktif pada katalog saat ini.
+                            </p>
+                        @endif
                         <div class="d-flex justify-content-end mt-2">
                             <button type="button" class="tombol-info d-inline-flex align-items-center gap-2"
                                     data-buka-modal="modalJasaGrafis">
-                                <span>Lihat Detail</span>
+                                <span>Lihat Detail Info</span>
                                 <i class="fa-solid fa-chevron-right"></i>
                             </button>
                         </div>
@@ -157,15 +98,27 @@
                 <article class="kartu-info">
                     <img src="{{ asset('assets/images/ruang_dapur.png') }}" alt="Layanan 3D Modelling">
                     <div class="isi text-start">
-                        <h3>3D Modelling</h3>
-                        <p class="text-secondary">
-                            Pemodelan dan rendering 3D beresolusi tinggi untuk visualisasi interior/eksterior bangunan,
-                            kemasan produk komersial, karakter maskot, hingga aset 3D interaktif (.GLB).
-                        </p>
+                        <div class="d-flex align-items-center justify-content-between gap-2 mb-1">
+                            <h3 class="mb-0">3D Modelling</h3>
+                            <span class="badge text-bg-light border">{{ $layanan3d->count() }} Paket Aktif</span>
+                        </div>
+                        @if ($layanan3d->isNotEmpty())
+                            <p class="text-secondary mb-2">
+                                {{ $layanan3d->first()->deskripsi }}
+                            </p>
+                            <div class="small fw-semibold mb-2">
+                                Mulai dari <span class="oranye">{{ $formatRupiah($layanan3d->min('harga')) }}</span>
+                                &bull; Estimasi {{ $layanan3d->min('estimasi_hari') }} hari
+                            </div>
+                        @else
+                            <p class="text-secondary">
+                                Belum ada paket layanan 3D Modelling aktif pada katalog saat ini.
+                            </p>
+                        @endif
                         <div class="d-flex justify-content-end mt-2">
                             <button type="button" class="tombol-info d-inline-flex align-items-center gap-2"
                                     data-buka-modal="modalJasa3d">
-                                <span>Lihat Detail</span>
+                                <span>Lihat Detail Info</span>
                                 <i class="fa-solid fa-chevron-right"></i>
                             </button>
                         </div>
@@ -175,25 +128,31 @@
         </div>
     </section>
 
-    {{-- ==================== 4. PORTOFOLIO KAMI (S5-1-b & S4-1-b) ==================== --}}
+    {{-- ==================== 4. PORTOFOLIO KAMI (S5-1-b & S4-1-b — Data DB mengelola_portofolio + users aktif) ==================== --}}
     <section class="container py-4" id="portofolio" aria-labelledby="judulPortofolioKami">
         <h2 class="judul-seksi mb-4" id="judulPortofolioKami">Portofolio Kami</h2>
 
         <div class="row g-4">
-            {{-- Sorotan Desain Grafis (Kiri - lebih lebar sesuai Wireframe 3) --}}
+            {{-- Sorotan Desain Grafis --}}
             <div class="col-lg-7 kol-kartu">
                 <article class="kartu-studio d-flex flex-column">
                     <h3 class="h4 fw-bold text-center mb-3">Desain Grafis</h3>
                     <div class="preview grid-porto flex-grow-1" id="previewKolaseGrafis">
-                        <img src="{{ asset('assets/images/Dontwsteyourtime.png') }}" alt="Karya Poster Vision">
-                        <img src="{{ asset('assets/images/ripa_ahay.png') }}" alt="Karya Poster Kodak">
-                        <img src="{{ asset('assets/images/ver ripa ahay.png') }}" alt="Karya Poster Festival">
-                        <img src="{{ asset('assets/images/MBG.png') }}" alt="Karya Banner MBG">
-                        <img src="{{ asset('assets/images/UDIN.png') }}" alt="Karya Poster Udin Sirup">
-                        <img src="{{ asset('assets/images/SUN.png') }}" alt="Karya Poster Chasing The Sun">
-                        <button type="button" class="btn-perbesar" data-layar-penuh="previewKolaseGrafis" title="Layar Penuh">
-                            <i class="fa-solid fa-expand"></i>
-                        </button>
+                        @forelse ($portoGrafis as $pg)
+                            <img src="{{ asset($pg->file_karya) }}"
+                                 alt="{{ $pg->nama_karya }}"
+                                 title="{{ $pg->nama_karya }} — oleh {{ $pg->nama_desainer ?? 'Desainer Viz3D' }}">
+                        @empty
+                            <div class="d-flex flex-column align-items-center justify-content-center text-secondary p-4 text-center" style="grid-column:1 / -1;min-height:220px;">
+                                <i class="fa-regular fa-images fs-2 mb-2"></i>
+                                <p class="mb-0 small">Belum ada karya Desain Grafis yang dipublikasikan.</p>
+                            </div>
+                        @endforelse
+                        @if ($portoGrafis->isNotEmpty())
+                            <button type="button" class="btn-perbesar" data-layar-penuh="previewKolaseGrafis" title="Layar Penuh">
+                                <i class="fa-solid fa-expand"></i>
+                            </button>
+                        @endif
                     </div>
                     <div class="d-flex justify-content-end mt-3">
                         <a href="{{ route('publik.portofolio', ['kategori' => 'Desain Grafis']) }}"
@@ -205,23 +164,40 @@
                 </article>
             </div>
 
-            {{-- Sorotan 3D Modelling (Kanan - penampil WebGL 3D interaktif sesuai Wireframe 3) --}}
+            {{-- Sorotan 3D Modelling --}}
             <div class="col-lg-5 kol-kartu">
                 <article class="kartu-studio d-flex flex-column">
                     <h3 class="h4 fw-bold text-center mb-3">3D Modelling</h3>
                     <div class="preview flex-grow-1" id="preview3dUtama">
-                        <model-viewer src="{{ asset('assets/3D/udin_man.glb') }}"
-                                      poster="{{ asset('assets/images/udin_man.png') }}"
-                                      alt="Model 3D Interaktif Viz3D"
-                                      camera-controls
-                                      auto-rotate
-                                      shadow-intensity="1"></model-viewer>
-                        <button type="button" class="btn-perbesar" data-layar-penuh="preview3dUtama" title="Layar Penuh 3D">
-                            <i class="fa-solid fa-expand"></i>
-                        </button>
+                        @if ($porto3dUtama)
+                            @if (($porto3dUtama->tipe_file ?? '') === '3d')
+                                <model-viewer src="{{ asset($porto3dUtama->file_karya) }}"
+                                              alt="{{ $porto3dUtama->nama_karya }}"
+                                              camera-controls
+                                              auto-rotate
+                                              shadow-intensity="1"></model-viewer>
+                            @else
+                                <img src="{{ asset($porto3dUtama->file_karya) }}"
+                                     alt="{{ $porto3dUtama->nama_karya }}"
+                                     style="width:100%;height:100%;object-fit:cover;">
+                            @endif
+                            <button type="button" class="btn-perbesar" data-layar-penuh="preview3dUtama" title="Layar Penuh 3D">
+                                <i class="fa-solid fa-expand"></i>
+                            </button>
+                        @else
+                            <div class="d-flex flex-column align-items-center justify-content-center text-secondary p-4 text-center h-100" style="min-height:220px;">
+                                <i class="fa-solid fa-cube fs-2 mb-2"></i>
+                                <p class="mb-0 small">Belum ada karya 3D Modelling yang dipublikasikan.</p>
+                            </div>
+                        @endif
                     </div>
+                    @if ($porto3dUtama)
+                        <div class="small text-secondary mt-2">
+                            <strong>{{ $porto3dUtama->nama_karya }}</strong> &bull; Oleh {{ $porto3dUtama->nama_desainer ?? 'Desainer Viz3D' }}
+                        </div>
+                    @endif
                     <div class="d-flex justify-content-end mt-3">
-                        <a href="{{ route('publik.portofolio', ['kategori' => '3D']) }}"
+                        <a href="{{ route('publik.portofolio', ['kategori' => '3D Modelling']) }}"
                            class="tombol-info d-inline-flex align-items-center gap-2 text-decoration-none">
                             <span>Lihat Lebih Banyak</span>
                             <i class="fa-solid fa-chevron-right"></i>
@@ -232,20 +208,30 @@
         </div>
     </section>
 
-    {{-- ==================== 5. VIRTUAL ASSISTANT BAR (S5-2-a & S4-4-a) ==================== --}}
+    {{-- ==================== 5. VIRTUAL ASSISTANT BAR (S5-2-a & S4-4-a — Status dari DB) ==================== --}}
     <section class="va-slot container" id="slotVirtualAssistant" aria-label="Bilah Cepat Virtual Assistant">
         <div class="va-bar" id="barVirtualAssistant">
             <div class="va-isi">
                 <h2 class="va-label fw-bold">Virtual Assistant</h2>
-                <form class="kotak-chat shadow-sm" action="{{ route('publik.assistant') }}" method="GET">
-                    <i class="fa-solid fa-wand-magic-sparkles oranye"></i>
-                    <input type="text" name="tanya"
-                           placeholder="Tanya Viz3D Assistant: rekomendasi paket, estimasi harga, atau cara order..."
-                           aria-label="Tanya Virtual Assistant">
-                    <button type="submit" class="oranye" title="Tanya Sekarang">
-                        <i class="fa-solid fa-paper-plane"></i>
-                    </button>
-                </form>
+                @if ($chatbotAktif)
+                    <form class="kotak-chat shadow-sm" action="{{ route('publik.assistant') }}" method="GET">
+                        <i class="fa-solid fa-wand-magic-sparkles oranye"></i>
+                        <input type="text" name="tanya"
+                               placeholder="Tanya Viz3D Assistant: rekomendasi paket, estimasi harga, atau cara order..."
+                               aria-label="Tanya Virtual Assistant">
+                        <button type="submit" class="oranye" title="Tanya Sekarang">
+                            <i class="fa-solid fa-paper-plane"></i>
+                        </button>
+                    </form>
+                @else
+                    <div class="kotak-chat shadow-sm" style="opacity:.85;">
+                        <i class="fa-solid fa-circle-pause text-secondary"></i>
+                        <input type="text" disabled
+                               placeholder="Layanan Virtual Assistant sedang dinonaktifkan sementara oleh Admin."
+                               aria-label="Virtual Assistant Nonaktif">
+                        <a href="{{ route('publik.assistant') }}" class="text-secondary text-decoration-none small fw-semibold px-2">Info</a>
+                    </div>
+                @endif
             </div>
         </div>
     </section>
@@ -253,96 +239,51 @@
     {{-- ==================== 6. REVIEW PARA DESAINER & 3D ARTIST (Wireframe 3) ==================== --}}
     <section class="review" id="review" aria-labelledby="judulReviewDesainer">
         <h2 class="judul-seksi mb-3" id="judulReviewDesainer">Review Para Desainer &amp; 3D Artist</h2>
-
-        {{-- Toolbar Pencarian & Filter Bintang 1-5 sesuai Wireframe 3 --}}
-        <div class="rv-toolbar">
-            <div class="rv-cari">
-                <i class="fa-solid fa-magnifying-glass"></i>
-                <input type="search" id="inputCariReview" placeholder="Cari ulasan, nama klien, atau nama desainer..." autocomplete="off">
-            </div>
-            <div class="rv-bintang-filter" role="group" aria-label="Filter Rating Bintang">
-                <button type="button" class="rv-filter-btn active" data-bintang="0">Semua</button>
-                @for ($b = 1; $b <= 5; $b++)
-                    <button type="button" class="rv-filter-btn" data-bintang="{{ $b }}">
-                        <i class="fa-regular fa-star"></i>
-                        <span>{{ $b }}</span>
-                    </button>
-                @endfor
-            </div>
-        </div>
-
-        <div class="rv-slider">
-            <button type="button" class="sm-btn" id="btnReviewPrev" aria-label="Review Sebelumnya">
-                <i class="fa-solid fa-chevron-left"></i>
-            </button>
-
-            <div class="rv-track" id="trackReview">
-                @foreach ($daftarReview as $rv)
-                    <article class="rv-kartu"
-                             data-bintang="{{ $rv['bintang'] }}"
-                             data-pencarian="{{ strtolower($rv['judul'] . ' ' . $rv['isi'] . ' ' . $rv['klien'] . ' ' . $rv['desainer']) }}">
-                        <i class="fa-solid fa-quote-right rv-kutip" aria-hidden="true"></i>
-                        <div class="rv-bintang" aria-label="Rating {{ $rv['bintang'] }} dari 5">
-                            @for ($i = 1; $i <= 5; $i++)
-                                <i class="{{ $i <= $rv['bintang'] ? 'fa-solid' : 'fa-regular' }} fa-star"></i>
-                            @endfor
-                        </div>
-                        <h3 class="rv-judul">{{ $rv['judul'] }}</h3>
-                        <p class="rv-teks">{{ $rv['isi'] }}</p>
-                        <div class="rv-klien">
-                            <span class="rv-avatar">{{ strtoupper(substr($rv['klien'], 0, 1)) }}</span>
-                            <div>
-                                <strong>{{ $rv['klien'] }}</strong>
-                                <small>{{ $rv['tanggal'] }}</small>
-                            </div>
-                        </div>
-                        <div class="rv-desainer">
-                            <i class="fa-solid fa-paintbrush"></i>
-                            Desainer: <strong>{{ $rv['desainer'] }}</strong>
-                        </div>
-                    </article>
-                @endforeach
-            </div>
-
-            <button type="button" class="sm-btn" id="btnReviewNext" aria-label="Review Berikutnya">
-                <i class="fa-solid fa-chevron-right"></i>
-            </button>
-        </div>
-        <p id="reviewKosongMsg" class="text-center text-secondary mt-3" hidden>
-            Belum ada ulasan yang cocok dengan filter bintang atau kata kunci tersebut.
+        <p class="text-center text-secondary">
+            Ulasan klien yang telah menyelesaikan pesanan akan tampil otomatis di bagian ini.
         </p>
     </section>
 
-    {{-- ==================== 7. DESAINER & 3D ARTIST KAMI (Wireframe 3) ==================== --}}
+    {{-- ==================== 7. DESAINER & 3D ARTIST KAMI (Wireframe 3 — Data DB users aktif) ==================== --}}
     <section class="team-wrap container" id="team" aria-labelledby="judulTimDesainer">
         <h2 class="judul-seksi mb-4" id="judulTimDesainer">Desainer &amp; 3D Artist Kami</h2>
 
         <div class="team-box">
-            <div class="team-grid-5" id="gridDesainerPublik">
-                @foreach ($daftarDesainer as $idx => $ds)
-                    <article class="desainer-card {{ $idx >= 5 ? 'desainer-ekstra' : '' }}" @if($idx >= 5) hidden @endif>
-                        <div class="desainer-card__img">
-                            <img src="{{ asset('assets/' . $ds['foto']) }}" alt="{{ $ds['nama'] }}" loading="lazy">
-                            <span class="desainer-card__status">{{ $ds['status'] }}</span>
-                        </div>
-                        <div class="desainer-card__body">
-                            <h3 class="desainer-card__name">{{ $ds['nama'] }}</h3>
-                            <div class="desainer-card__spec">{{ $ds['spesialisasi'] }}</div>
-                            <div class="desainer-card__rating">
-                                <i class="fa-solid fa-star"></i>
-                                <span>{{ $ds['rating'] }}</span>
+            @if ($daftarDesainer->isNotEmpty())
+                <div class="team-grid-5" id="gridDesainerPublik">
+                    @foreach ($daftarDesainer as $idx => $ds)
+                        <article class="desainer-card {{ $idx >= 5 ? 'desainer-ekstra' : '' }}" @if($idx >= 5) hidden @endif>
+                            <div class="desainer-card__img d-flex align-items-center justify-content-center" style="background:#f3f4f6;min-height:170px;">
+                                <span style="width:68px;height:68px;border-radius:50%;background:#111827;color:#fff;display:grid;place-items:center;font-size:1.4rem;font-weight:700;">
+                                    {{ strtoupper(substr($ds->name, 0, 2)) }}
+                                </span>
+                                <span class="desainer-card__status">{{ $ds->status_ketersediaan ?? 'Tersedia' }}</span>
                             </div>
-                        </div>
-                    </article>
-                @endforeach
-            </div>
+                            <div class="desainer-card__body">
+                                <h3 class="desainer-card__name">{{ $ds->name }}</h3>
+                                <div class="desainer-card__spec">{{ $ds->spesialisasi ?: 'Desain Grafis & 3D' }}</div>
+                                <div class="desainer-card__rating">
+                                    <i class="fa-solid fa-circle-check" style="color:#10b981;"></i>
+                                    <span>{{ ucfirst($ds->tipe_desainer ?? 'Desainer') }} Aktif</span>
+                                </div>
+                            </div>
+                        </article>
+                    @endforeach
+                </div>
 
-            <div class="text-center mt-4">
-                <button type="button" class="tombol-info d-inline-flex align-items-center gap-2" id="btnToggleDesainer">
-                    <span>Selengkapnya</span>
-                    <i class="fa-solid fa-chevron-down"></i>
-                </button>
-            </div>
+                @if ($daftarDesainer->count() > 5)
+                    <div class="text-center mt-4">
+                        <button type="button" class="tombol-info d-inline-flex align-items-center gap-2" id="btnToggleDesainer">
+                            <span>Selengkapnya</span>
+                            <i class="fa-solid fa-chevron-down"></i>
+                        </button>
+                    </div>
+                @endif
+            @else
+                <p class="text-center text-secondary mb-0 py-3">
+                    Belum ada akun desainer aktif yang terdaftar di basis data.
+                </p>
+            @endif
         </div>
     </section>
 
@@ -360,7 +301,7 @@
                 <div class="col-md-5">
                     <div class="ikon-footer">
                         <a href="{{ route('publik.assistant') }}" title="Viz3D Assistant"><i class="fa-solid fa-robot"></i></a>
-                        <a href="#portofolio" title="Galeri Portofolio"><i class="fa-solid fa-images"></i></a>
+                        <a href="{{ route('publik.portofolio') }}" title="Galeri Portofolio"><i class="fa-solid fa-images"></i></a>
                         <a href="#layanan" title="Informasi Layanan"><i class="fa-solid fa-layer-group"></i></a>
                         <a href="{{ route('desainer.portofolio') }}" title="Panel Desainer"><i class="fa-solid fa-user-astronaut"></i></a>
                     </div>
@@ -369,7 +310,7 @@
         </div>
     </footer>
 
-    {{-- ==================== MODAL 1: JASA 3D MODELLING (Wireframe 3 Kanan Atas) ==================== --}}
+    {{-- ==================== MODAL 1: JASA 3D MODELLING (Dinamis dari katalog_layanan) ==================== --}}
     <dialog class="dlg-publik" id="modalJasa3d" aria-labelledby="judulModal3d">
         <div class="dlg-publik__head">
             <h3 id="judulModal3d">Jasa 3D Modelling</h3>
@@ -381,31 +322,34 @@
             <div class="dlg-publik__preview">
                 <img src="{{ asset('assets/images/ruang_dapur.png') }}" alt="Pratinjau Jasa 3D Modelling">
             </div>
-            <div class="dlg-publik__caption">
-                Pemodelan 3D presisi tinggi beserta teksturing, pencahayaan realistis, dan ekspor aset 3D interaktif (.GLB / .OBJ / .BLEND).
-            </div>
 
-            <h4 class="h6 fw-bold mb-2">Informasi Layanan Jasa 3D Modelling</h4>
-            <p class="text-secondary small mb-2">
-                Layanan Jasa 3D Modelling Viz3D membantu bisnis, arsitek, dan kreator memvisualisasikan produk maupun ruang
-                secara tiga dimensi sebelum diproduksi. Setiap proyek dikerjakan oleh 3D Artist tersertifikasi dengan kuota
-                revisi transparan dan pratinjau 360&deg; langsung di browser.
-            </p>
-            <strong class="small d-block">Yang bisa kamu pesan:</strong>
-            <ul class="dlg-publik__list text-secondary">
-                <li><strong>3D Produk &amp; Kemasan:</strong> Botol, elektronik, kuliner, dan mockup katalog interaktif (.GLB).</li>
-                <li><strong>3D Interior &amp; Arsitektur:</strong> Ruang rumah, dapur, booth pameran, hingga fasad bangunan komersial.</li>
-                <li><strong>3D Karakter &amp; Maskot:</strong> Karakter stylized/low-poly untuk maskot brand, game, atau animasi.</li>
-                <li><strong>Paket Tersedia:</strong> Basic (mulai Rp150.000), Standard (Rp350.000), &amp; Premium (Rp750.000).</li>
-            </ul>
+            <h4 class="h6 fw-bold mb-2">Daftar Paket Layanan 3D Modelling Aktif</h4>
+            @if ($layanan3d->isNotEmpty())
+                <ul class="dlg-publik__list text-secondary" style="list-style:none;padding-left:0;">
+                    @foreach ($layanan3d as $lay)
+                        <li class="p-3 mb-2 rounded-3 border bg-light">
+                            <div class="d-flex justify-content-between align-items-start gap-2 flex-wrap">
+                                <strong class="text-dark">{{ $lay->nama_layanan }}</strong>
+                                <span class="fw-bold oranye">{{ $formatRupiah($lay->harga) }}</span>
+                            </div>
+                            <p class="small text-secondary mb-1 mt-1">{{ $lay->deskripsi }}</p>
+                            <small class="text-muted">
+                                <i class="fa-regular fa-clock me-1"></i>Estimasi pengerjaan: {{ $lay->estimasi_hari }} hari kerja
+                            </small>
+                        </li>
+                    @endforeach
+                </ul>
+            @else
+                <p class="text-secondary small">Belum ada layanan 3D Modelling aktif yang ditambahkan oleh Admin.</p>
+            @endif
         </div>
         <div class="dlg-publik__foot">
             <button type="button" class="btn-batal" data-tutup-modal>Kembali</button>
-            <a href="{{ route('klien.pesanan.buat', ['kategori' => '3D Modelling']) }}" class="btn-utama">Buat Pesanan</a>
+            <a href="{{ route('klien.pesanan.buat', ['kategori' => '3D Modelling']) }}" class="btn-utama">Order Sekarang</a>
         </div>
     </dialog>
 
-    {{-- ==================== MODAL 2: JASA DESAIN GRAFIS (Wireframe 3 Kanan Tengah) ==================== --}}
+    {{-- ==================== MODAL 2: JASA DESAIN GRAFIS (Dinamis dari katalog_layanan) ==================== --}}
     <dialog class="dlg-publik" id="modalJasaGrafis" aria-labelledby="judulModalGrafis">
         <div class="dlg-publik__head">
             <h3 id="judulModalGrafis">Jasa Desain Grafis</h3>
@@ -417,26 +361,30 @@
             <div class="dlg-publik__preview">
                 <img src="{{ asset('assets/images/Dontwsteyourtime.png') }}" alt="Pratinjau Jasa Desain Grafis">
             </div>
-            <div class="dlg-publik__caption">
-                Solusi desain visual kreatif beresolusi tinggi untuk materi promosi acara, kampanye digital, dan identitas brand.
-            </div>
 
-            <h4 class="h6 fw-bold mb-2">Informasi Layanan Jasa Desain Grafis</h4>
-            <p class="text-secondary small mb-2">
-                Tim Graphic Designer Viz3D merancang komunikasi visual yang kuat, modern, dan tepat sasaran. Seluruh hasil akhir
-                diserahkan tanpa kompresi lengkap dengan file sumber (PSD/AI/PDF/PNG) sesuai paket layanan yang Anda pilih.
-            </p>
-            <strong class="small d-block">Yang bisa kamu pesan:</strong>
-            <ul class="dlg-publik__list text-secondary">
-                <li><strong>Poster Kreatif &amp; Event:</strong> Poster konser, festival, film, dan pengumuman kegiatan.</li>
-                <li><strong>Banner &amp; Media Sosial:</strong> Banner promosi komersial, kampanye edukasi, dan feed iklan.</li>
-                <li><strong>Logo &amp; Identitas Brand:</strong> Desain logo orisinal beserta panduan palet warna &amp; tipografi.</li>
-                <li><strong>Paket Tersedia:</strong> Basic (mulai Rp75.000), Standard (Rp175.000), &amp; Premium (Rp350.000).</li>
-            </ul>
+            <h4 class="h6 fw-bold mb-2">Daftar Paket Layanan Desain Grafis Aktif</h4>
+            @if ($layananGrafis->isNotEmpty())
+                <ul class="dlg-publik__list text-secondary" style="list-style:none;padding-left:0;">
+                    @foreach ($layananGrafis as $lay)
+                        <li class="p-3 mb-2 rounded-3 border bg-light">
+                            <div class="d-flex justify-content-between align-items-start gap-2 flex-wrap">
+                                <strong class="text-dark">{{ $lay->nama_layanan }}</strong>
+                                <span class="fw-bold oranye">{{ $formatRupiah($lay->harga) }}</span>
+                            </div>
+                            <p class="small text-secondary mb-1 mt-1">{{ $lay->deskripsi }}</p>
+                            <small class="text-muted">
+                                <i class="fa-regular fa-clock me-1"></i>Estimasi pengerjaan: {{ $lay->estimasi_hari }} hari kerja
+                            </small>
+                        </li>
+                    @endforeach
+                </ul>
+            @else
+                <p class="text-secondary small">Belum ada layanan Desain Grafis aktif yang ditambahkan oleh Admin.</p>
+            @endif
         </div>
         <div class="dlg-publik__foot">
             <button type="button" class="btn-batal" data-tutup-modal>Kembali</button>
-            <a href="{{ route('klien.pesanan.buat', ['kategori' => 'Desain Grafis']) }}" class="btn-utama">Buat Pesanan</a>
+            <a href="{{ route('klien.pesanan.buat', ['kategori' => 'Desain Grafis']) }}" class="btn-utama">Order Sekarang</a>
         </div>
     </dialog>
 

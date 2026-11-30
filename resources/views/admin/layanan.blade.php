@@ -3,57 +3,17 @@
 @section('judul', 'Kelola Katalog Layanan')
 
 @php
-    // Data Dummy Katalog Layanan (S2-2-a & S2-2-b)
-    $daftarLayanan = [
-        [
-            'id'        => 1,
-            'nama'      => 'Desain Poster Acara & Festival (Basic)',
-            'deskripsi' => 'Pembuatan poster 1 ukuran HD siap cetak dan publikasi media sosial, termasuk 1x kuota revisi.',
-            'kategori'  => 'Desain Grafis',
-            'harga'     => 75000,
-            'estimasi'  => 2,
-        ],
-        [
-            'id'        => 2,
-            'nama'      => 'Paket Kampanye Poster & Banner Promosi (Standard)',
-            'deskripsi' => 'Desain poster utama + adaptasi ukuran feed/story Instagram & file PDF/PNG tanpa kompresi (3x revisi).',
-            'kategori'  => 'Desain Grafis',
-            'harga'     => 175000,
-            'estimasi'  => 3,
-        ],
-        [
-            'id'        => 3,
-            'nama'      => 'Branding & Visual Identity Lengkap (Premium)',
-            'deskripsi' => 'Desain logo, poster, banner kampanye lengkap beserta file sumber editable PSD/AI (5x revisi).',
-            'kategori'  => 'Desain Grafis',
-            'harga'     => 350000,
-            'estimasi'  => 5,
-        ],
-        [
-            'id'        => 4,
-            'nama'      => '3D Modelling Objek & Kemasan Produk (Basic)',
-            'deskripsi' => 'Pemodelan 1 objek produk 3D sederhana lengkap dengan material dasar & render PNG HD (1x revisi).',
-            'kategori'  => '3D Modelling',
-            'harga'     => 150000,
-            'estimasi'  => 3,
-        ],
-        [
-            'id'        => 5,
-            'nama'      => 'Visualisasi 3D Interior & Model Interaktif .GLB (Standard)',
-            'deskripsi' => 'Pemodelan 3D ruangan interior atau produk bertekstur PBR lengkap + file WebGL .GLB (3x revisi).',
-            'kategori'  => '3D Modelling',
-            'harga'     => 350000,
-            'estimasi'  => 4,
-        ],
-        [
-            'id'        => 6,
-            'nama'      => '3D Arsitektur Bangunan & Karakter Maskot (Premium)',
-            'deskripsi' => 'Pemodelan 3D kompleks fasad bangunan/booth atau karakter siap animasi + file sumber .BLEND/.GLB (5x revisi).',
-            'kategori'  => '3D Modelling',
-            'harga'     => 750000,
-            'estimasi'  => 7,
-        ],
-    ];
+    // Data Katalog Layanan dari Basis Data (S2-2-a & S2-2-b)
+    $daftarLayanan = collect($daftarLayananDb ?? [])->map(function ($row) {
+        return [
+            'id'        => $row->id,
+            'nama'      => $row->nama_layanan ?? $row->nama ?? '-',
+            'deskripsi' => $row->deskripsi ?? '-',
+            'kategori'  => $row->kategori ?? 'Desain Grafis',
+            'harga'     => (int) ($row->harga ?? 0),
+            'estimasi'  => (int) ($row->estimasi_hari ?? 1),
+        ];
+    })->all();
 
     $formatRupiah = fn ($angka) => 'Rp ' . number_format($angka, 0, ',', '.');
 @endphp
@@ -118,7 +78,9 @@
                             data-deskripsi="{{ $d['deskripsi'] }}"
                             data-kategori="{{ $d['kategori'] }}"
                             data-harga="{{ $d['harga'] }}"
-                            data-estimasi="{{ $d['estimasi'] }}">
+                            data-estimasi="{{ $d['estimasi'] }}"
+                            data-url-update="{{ route('admin.layanan.update', $d['id']) }}"
+                            data-url-hapus="{{ route('admin.layanan.hapus', $d['id']) }}">
                             <td class="nama" data-label="Layanan">
                                 <strong>{{ $d['nama'] }}</strong>
                                 <small>{{ $d['deskripsi'] }}</small>
@@ -145,18 +107,30 @@
             </table>
         </div>
 
-        <div class="ad-kosong" id="kosongLayananAdmin" hidden>
+        <div class="ad-kosong" id="kosongLayananAdmin" @if(count($daftarLayanan) > 0) hidden @endif>
             <i class="fa-solid fa-layer-group"></i>
-            <strong>Layanan tidak ditemukan</strong>
-            <p>Ubah kata kunci pencarian atau filter kategori layanan.</p>
+            <strong>Belum ada layanan</strong>
+            <p>Klik "Tambah Layanan" untuk menambahkan paket layanan baru ke database.</p>
         </div>
     </section>
+
+    {{-- Form Tersembunyi untuk Hapus Layanan ke Database (DELETE) --}}
+    <form id="formHapusLayananAdmin" action="" method="POST" style="display:none;">
+        @csrf
+        @method('DELETE')
+    </form>
 
     {{-- ===== Modal Tambah Layanan & Ubah Layanan sesuai Wireframe 1 ===== --}}
     @foreach (['tambah' => 'Tambah Layanan', 'ubah' => 'Ubah Layanan'] as $mode => $judulModal)
         <dialog class="ad-dlg" id="modal-layanan-{{ $mode }}" aria-labelledby="judul-layanan-{{ $mode }}">
-            <form id="form-layanan-{{ $mode }}" action="#" method="POST" novalidate>
+            <form id="form-layanan-{{ $mode }}"
+                  action="{{ $mode === 'tambah' ? route('admin.layanan.simpan') : '' }}"
+                  method="POST"
+                  novalidate>
                 @csrf
+                @if ($mode === 'ubah')
+                    @method('PUT')
+                @endif
                 <input type="hidden" name="id_layanan" value="">
 
                 <div class="ad-dlg-kepala">

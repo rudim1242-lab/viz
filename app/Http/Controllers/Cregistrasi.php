@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\MadminVerifikasi;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -112,6 +113,7 @@ class Cregistrasi extends Controller
             'password'            => 'required|string|min:6|confirmed',
             'spesialisasi'        => 'required|array|min:1',
             'spesialisasi.*'      => 'in:Desain Grafis,3D Modelling',
+            'pas_foto'            => 'nullable|file|mimes:jpg,jpeg,png,webp|max:2048',
             'sampel_portofolio'   => 'required|array|min:1|max:3',
             'sampel_portofolio.*' => 'file|max:25600',
             'setuju'              => 'accepted',
@@ -140,47 +142,77 @@ class Cregistrasi extends Controller
             'password.min'               => 'Kata sandi minimal 6 karakter.',
             'password.confirmed'         => 'Konfirmasi kata sandi tidak cocok.',
             'spesialisasi.required'      => 'Pilih minimal satu bidang spesialisasi (Desain Grafis / 3D Modelling).',
+            'pas_foto.mimes'             => 'Pas foto harus berformat JPG, PNG, atau WEBP.',
+            'pas_foto.max'               => 'Ukuran pas foto maksimal 2 MB.',
             'sampel_portofolio.required' => 'Unggah minimal 1 sampel karya portofolio atau CV.',
             'sampel_portofolio.max'      => 'Maksimal 3 file sampel portofolio.',
             'setuju.accepted'            => 'Anda wajib menyetujui ketentuan mitra desainer Viz3D.',
         ]);
 
-        // Simpan file sampel portofolio ke public/uploads/verifikasi_desainer/
+        // Simpan pas foto & berkas sampel portofolio ke public/uploads/berkas_desainer/
         $daftarFileSampel = [];
-        $folderTujuan = public_path('uploads/verifikasi_desainer');
+        $folderTujuan = public_path('uploads/berkas_desainer');
         if (!File::isDirectory($folderTujuan)) {
             File::makeDirectory($folderTujuan, 0755, true);
+        }
+
+        if ($request->hasFile('pas_foto')) {
+            $foto = $request->file('pas_foto');
+            $eksFoto = strtolower($foto->getClientOriginalExtension());
+            $namaFoto = 'pasfoto_' . date('YmdHis') . '_' . uniqid() . '.' . $eksFoto;
+            $foto->move($folderTujuan, $namaFoto);
+            $daftarFileSampel[] = [
+                'judul' => 'Pas Foto — ' . $request->name,
+                'path'  => 'uploads/berkas_desainer/' . $namaFoto,
+            ];
         }
 
         if ($request->hasFile('sampel_portofolio')) {
             foreach ($request->file('sampel_portofolio') as $idx => $file) {
                 $ekstensi = strtolower($file->getClientOriginalExtension());
-                $namaFile = date('YmdHis') . '_' . ($idx + 1) . '_' . uniqid() . '.' . $ekstensi;
+                $namaFile = 'porto_' . date('YmdHis') . '_' . ($idx + 1) . '_' . uniqid() . '.' . $ekstensi;
                 $file->move($folderTujuan, $namaFile);
-                $daftarFileSampel[] = 'uploads/verifikasi_desainer/' . $namaFile;
+                $daftarFileSampel[] = [
+                    'judul' => $file->getClientOriginalName(),
+                    'path'  => 'uploads/berkas_desainer/' . $namaFile,
+                ];
             }
         }
 
+        $spesialisasiTeks = implode(', ', $request->spesialisasi);
+        $jsonSampel = json_encode($daftarFileSampel);
+
         if ($tabelSiap) {
-            User::create([
-                'name'                => $request->name,
-                'username'            => strtolower($request->username),
-                'email'               => strtolower($request->email),
-                'no_whatsapp'         => $request->no_whatsapp,
-                'level'               => 'desainer',
-                'tipe_desainer'       => 'freelance',
-                'spesialisasi'        => implode(', ', $request->spesialisasi),
-                'status_ketersediaan' => 'Tersedia',
-                'status_akun'         => 'Menunggu Verifikasi Admin',
-                'sampel_portofolio'   => json_encode($daftarFileSampel),
-                'password'            => Hash::make($request->password),
-            ]);
+            $mverif = new MadminVerifikasi();
+            $mverif->simpanPengajuanDesainer(
+                [
+                    'name'                => $request->name,
+                    'username'            => strtolower($request->username),
+                    'email'               => strtolower($request->email),
+                    'no_whatsapp'         => $request->no_whatsapp,
+                    'level'               => 'desainer',
+                    'tipe_desainer'       => 'freelance',
+                    'spesialisasi'        => $spesialisasiTeks,
+                    'status_ketersediaan' => 'Tersedia',
+                    'status_akun'         => MadminVerifikasi::STATUS_MENUNGGU,
+                    'sampel_portofolio'   => $jsonSampel,
+                    'password'            => Hash::make($request->password),
+                ],
+                [
+                    'nama'              => $request->name,
+                    'no_whatsapp'       => $request->no_whatsapp,
+                    'email'             => strtolower($request->email),
+                    'spesialisasi'      => $spesialisasiTeks,
+                    'sampel_portofolio' => $jsonSampel,
+                    'komisi_persen'     => 75,
+                ]
+            );
         }
 
         return redirect()->route('login')->with('status', [
             'judul' => 'Pengajuan Desainer Terkirim!',
-            'pesan' => 'Pendaftaran Desainer Freelance Anda berstatus "Menunggu Verifikasi Admin". Hasil verifikasi akan dikirim melalui Website & WhatsApp.',
-            'icon'  => 'info',
+            'pesan' => 'Pendaftaran Desainer Freelance Anda telah tersimpan dan berstatus "Menunggu Verifikasi Admin". Admin dapat langsung meninjaunya pada menu Verifikasi Desainer.',
+            'icon'  => 'success',
         ]);
     }
 

@@ -3,54 +3,18 @@
 @section('judul', 'Kelola Akun Desainer')
 
 @php
-    // Data Dummy Akun Desainer Aktif (S2-7-d)
-    $daftarAkunDesainer = [
-        [
-            'id'            => 1,
-            'nama'          => 'Raka Pratama',
-            'whatsapp'      => '0812-3456-7803',
-            'email'         => 'raka@viz3d.id',
-            'tipe'          => 'Internal',
-            'pesanan_aktif' => 2,
-            'aktif'         => true,
-        ],
-        [
-            'id'            => 2,
-            'nama'          => 'Bagas Prakoso',
-            'whatsapp'      => '0813-7788-9900',
-            'email'         => 'bagas@viz3d.id',
-            'tipe'          => 'Internal',
-            'pesanan_aktif' => 0,
-            'aktif'         => true,
-        ],
-        [
-            'id'            => 3,
-            'nama'          => 'Sinta Maharani',
-            'whatsapp'      => '0852-1122-3344',
-            'email'         => 'sinta.design@gmail.com',
-            'tipe'          => 'Freelance',
-            'pesanan_aktif' => 0,
-            'aktif'         => true,
-        ],
-        [
-            'id'            => 4,
-            'nama'          => 'Dimas Arya',
-            'whatsapp'      => '0819-4455-6677',
-            'email'         => 'dimas.keyart@gmail.com',
-            'tipe'          => 'Freelance',
-            'pesanan_aktif' => 1,
-            'aktif'         => true,
-        ],
-        [
-            'id'            => 5,
-            'nama'          => 'Citra Lestari',
-            'whatsapp'      => '0821-6677-8899',
-            'email'         => 'citra.3d@gmail.com',
-            'tipe'          => 'Freelance',
-            'pesanan_aktif' => 0,
-            'aktif'         => true,
-        ],
-    ];
+    // Data Akun Desainer dari Basis Data (S2-7-d)
+    $daftarAkunDesainer = collect($daftarAkunDb ?? [])->map(function ($row) {
+        return [
+            'id'            => $row->id,
+            'nama'          => $row->nama ?? '-',
+            'whatsapp'      => $row->no_whatsapp ?? '-',
+            'email'         => $row->email ?? '-',
+            'tipe'          => $row->tipe_desainer ?? 'Freelance',
+            'pesanan_aktif' => (int) ($row->pesanan_aktif ?? 0),
+            'aktif'         => strtolower((string) ($row->status_akun ?? 'Aktif')) === 'aktif',
+        ];
+    })->all();
 @endphp
 
 @section('konten')

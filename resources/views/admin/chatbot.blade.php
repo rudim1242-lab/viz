@@ -3,44 +3,24 @@
 @section('judul', 'Kelola Chatbot')
 
 @php
-    // Data Dummy Tanya Jawab ChatBot (S2-3-a & S2-3-b)
+    // Data Status & Tanya Jawab ChatBot dari Basis Data (S2-3-a & S2-3-b)
     $statusChatbot = [
-        'aktif' => true,
-        'waktu' => '29 Nov 2026, 14:10',
+        'aktif' => isset($statusChatbotDb) ? (bool) $statusChatbotDb->is_aktif : true,
+        'waktu' => isset($statusChatbotDb->updated_at)
+            ? \Carbon\Carbon::parse($statusChatbotDb->updated_at)->locale('id')->translatedFormat('d M Y, H:i')
+            : '-',
     ];
 
-    $daftarFaqAdmin = [
-        [
-            'id'         => 1,
-            'pertanyaan' => 'Apa saja rekomendasi paket dan kisaran harga layanan di Viz3D?',
-            'jawaban'    => 'Viz3D menyediakan Paket Basic (mulai Rp75.000), Paket Standard (Rp175.000–Rp350.000, 3x revisi), dan Paket Premium (Rp350.000–Rp750.000, 5x revisi + source file).',
-            'waktu'      => '28 Nov 2026, 16:30',
-        ],
-        [
-            'id'         => 2,
-            'pertanyaan' => 'Kategori layanan apa saja yang tersedia di Viz3D?',
-            'jawaban'    => 'Tersedia 2 kategori utama: Jasa Desain Grafis (Poster, Banner, Logo) dan Jasa 3D Modelling (Interior, Produk, Karakter, serta file WebGL .GLB).',
-            'waktu'      => '27 Nov 2026, 11:15',
-        ],
-        [
-            'id'         => 3,
-            'pertanyaan' => 'Bagaimana cara melakukan pemesanan dan pembayaran?',
-            'jawaban'    => 'Pemesanan dilakukan melalui 5 Langkah Wizard: Pilih Layanan -> Brief Projek -> Referensi -> Periksa Pesanan -> Pembayaran (Transfer Bank, E-Wallet, atau QRIS).',
-            'waktu'      => '25 Nov 2026, 09:45',
-        ],
-        [
-            'id'         => 4,
-            'pertanyaan' => 'Bagaimana ketentuan kuota revisi jika hasil awal belum sesuai?',
-            'jawaban'    => 'Setiap paket memiliki kuota revisi (Basic 1x, Standard 3x, Premium 5x). Jika kuota habis, Klien dapat membeli paket Isi Ulang Kuota Revisi.',
-            'waktu'      => '22 Nov 2026, 14:20',
-        ],
-        [
-            'id'         => 5,
-            'pertanyaan' => 'Apakah saya bisa memilih desainer sendiri saat memesan?',
-            'jawaban'    => 'Ya, pada langkah Brief Projek Anda dapat memilih metode penugasan Otomatis atau Pilih Sendiri dari daftar desainer yang berstatus Tersedia.',
-            'waktu'      => '19 Nov 2026, 10:05',
-        ],
-    ];
+    $daftarFaqAdmin = collect($daftarFaqDb ?? [])->map(function ($row) {
+        return [
+            'id'         => $row->id,
+            'pertanyaan' => $row->pertanyaan ?? '-',
+            'jawaban'    => $row->jawaban ?? '-',
+            'waktu'      => isset($row->updated_at)
+                ? \Carbon\Carbon::parse($row->updated_at)->locale('id')->translatedFormat('d M Y, H:i')
+                : '-',
+        ];
+    })->all();
 @endphp
 
 @section('konten')
@@ -69,16 +49,24 @@
                 </span>
             </h2>
             <p id="ketStatusChatbot">
-                Viz3D Assistant saat ini dapat diakses oleh Pengunjung &amp; Klien untuk konsultasi paket layanan.
+                @if ($statusChatbot['aktif'])
+                    Viz3D Assistant saat ini dapat diakses oleh Pengunjung &amp; Klien untuk konsultasi paket layanan.
+                @else
+                    Viz3D Assistant sedang dinonaktifkan sementara — bilah chat cepat &amp; halaman Assistant dalam mode nonaktif.
+                @endif
             </p>
             <small class="text-secondary d-block mt-1">
                 Terakhir diperbarui: <strong id="waktuStatusChatbot">{{ $statusChatbot['waktu'] }}</strong>
             </small>
         </div>
-        <button type="button" class="ad-btn garis" id="btnToggleStatusChatbot">
-            <i class="fa-solid fa-power-off"></i>
-            <span>Aktif/Nonaktifkan</span>
-        </button>
+        <form id="formToggleStatusChatbot" action="{{ route('admin.chatbot.toggle') }}" method="POST" style="margin:0;">
+            @csrf
+            @method('PUT')
+            <button type="button" class="ad-btn garis" id="btnToggleStatusChatbot">
+                <i class="fa-solid fa-power-off"></i>
+                <span>{{ $statusChatbot['aktif'] ? 'Nonaktifkan' : 'Aktifkan' }}</span>
+            </button>
+        </form>
     </section>
 
     {{-- ===== Tabel Data Tanya Jawab (S2-3-a) ===== --}}
@@ -117,7 +105,9 @@
                     @foreach ($daftarFaqAdmin as $d)
                         <tr data-id="{{ $d['id'] }}"
                             data-pertanyaan="{{ $d['pertanyaan'] }}"
-                            data-jawaban="{{ $d['jawaban'] }}">
+                            data-jawaban="{{ $d['jawaban'] }}"
+                            data-url-update="{{ route('admin.chatbot.update', $d['id']) }}"
+                            data-url-hapus="{{ route('admin.chatbot.hapus', $d['id']) }}">
                             <td class="tanya" data-label="Pertanyaan">
                                 <strong>{{ $d['pertanyaan'] }}</strong>
                             </td>
@@ -137,18 +127,30 @@
             </table>
         </div>
 
-        <div class="ad-kosong" id="kosongFaqAdmin" hidden>
+        <div class="ad-kosong" id="kosongFaqAdmin" @if(count($daftarFaqAdmin) > 0) hidden @endif>
             <i class="fa-solid fa-comments"></i>
-            <strong>Data tanya jawab tidak ditemukan</strong>
-            <p>Ubah kata kunci pencarian atau tambahkan pasangan tanya jawab baru.</p>
+            <strong>Belum ada data tanya jawab</strong>
+            <p>Klik "Tambah Data" untuk menambahkan pertanyaan &amp; jawaban ke basis pengetahuan ChatBot.</p>
         </div>
     </section>
+
+    {{-- Form Tersembunyi untuk Hapus FAQ Chatbot ke Database (DELETE) --}}
+    <form id="formHapusFaqAdmin" action="" method="POST" style="display:none;">
+        @csrf
+        @method('DELETE')
+    </form>
 
     {{-- ===== Modal Tambah Data Chatbot & Ubah Data Chatbot sesuai Wireframe 1 ===== --}}
     @foreach (['tambah' => 'Tambah Data Chatbot', 'ubah' => 'Ubah Data Chatbot'] as $mode => $judulModal)
         <dialog class="ad-dlg" id="modal-chatbot-{{ $mode }}" aria-labelledby="judul-chatbot-{{ $mode }}">
-            <form id="form-chatbot-{{ $mode }}" action="#" method="POST" novalidate>
+            <form id="form-chatbot-{{ $mode }}"
+                  action="{{ $mode === 'tambah' ? route('admin.chatbot.simpan') : '' }}"
+                  method="POST"
+                  novalidate>
                 @csrf
+                @if ($mode === 'ubah')
+                    @method('PUT')
+                @endif
                 <input type="hidden" name="id_faq" value="">
 
                 <div class="ad-dlg-kepala">

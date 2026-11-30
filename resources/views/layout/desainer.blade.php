@@ -71,7 +71,8 @@
                     </a>
                 </li>
                 <li>
-                    <a href="#" class="menu-segera">
+                    <a href="{{ route('desainer.hasil-final') }}"
+                       @if(Request::routeIs('desainer.hasil-final')) aria-current="page" @endif>
                         <i class="fa-solid fa-cloud-arrow-up"></i>
                         <span>Hasil Final</span>
                     </a>

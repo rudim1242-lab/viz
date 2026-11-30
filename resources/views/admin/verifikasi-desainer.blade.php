@@ -3,51 +3,34 @@
 @section('judul', 'Verifikasi Pendaftaran Desainer Freelance')
 
 @php
-    // Data Dummy Calon Desainer Freelance (S2-7-b)
-    $daftarPendaftarDesainer = [
-        [
-            'id'           => 1,
-            'nama'         => 'Nadia Putri',
-            'whatsapp'     => '0812-3456-7804',
-            'email'        => 'nadia@viz3d.id',
-            'spesialisasi' => ['Desain Grafis'],
-            'status'       => 'Menunggu Verif.',
-            'komisi'       => 75,
-            'sampel'       => [
-                ['judul' => 'Poster Retro Kodak',   'url' => asset('assets/images/ripa_ahay.png')],
-                ['judul' => 'Poster PDI Festival',  'url' => asset('assets/images/ver ripa ahay.png')],
-                ['judul' => 'Poster Udin Sirup',    'url' => asset('assets/images/UDIN.png')],
-            ],
-        ],
-        [
-            'id'           => 2,
-            'nama'         => 'Fajar Nugroho',
-            'whatsapp'     => '0813-8899-1122',
-            'email'        => 'fajar.3dart@gmail.com',
-            'spesialisasi' => ['3D Modelling'],
-            'status'       => 'Menunggu Verif.',
-            'komisi'       => 70,
-            'sampel'       => [
-                ['judul' => '3D Interior Dapur',    'url' => asset('assets/images/ruang_dapur.png')],
-                ['judul' => '3D Eksterior Gedung',  'url' => asset('assets/images/bangunan.png')],
-                ['judul' => 'Render Karakter Udin', 'url' => asset('assets/images/udin_man.png')],
-            ],
-        ],
-        [
-            'id'           => 3,
-            'nama'         => 'Reza Mahendra',
-            'whatsapp'     => '0857-2233-4455',
-            'email'        => 'reza.creative@gmail.com',
-            'spesialisasi' => ['Desain Grafis', '3D Modelling'],
-            'status'       => 'Menunggu Verif.',
-            'komisi'       => 75,
-            'sampel'       => [
-                ['judul' => 'Poster Vision',        'url' => asset('assets/images/Dontwsteyourtime.png')],
-                ['judul' => 'Poster Chasing Sun',   'url' => asset('assets/images/SUN.png')],
-                ['judul' => '3D Render Donut',      'url' => asset('assets/images/donut.png')],
-            ],
-        ],
-    ];
+    // Data Calon Desainer Freelance dari Basis Data (S2-7-b)
+    $daftarPendaftarDesainer = collect($daftarPendaftarDb ?? [])->map(function ($row) {
+        $spes = is_array($row->spesialisasi)
+            ? $row->spesialisasi
+            : array_values(array_filter(array_map('trim', explode(',', (string) ($row->spesialisasi ?? '')))));
+        $sampelRaw = is_array($row->sampel_portofolio)
+            ? $row->sampel_portofolio
+            : (json_decode((string) ($row->sampel_portofolio ?? '[]'), true) ?: []);
+        $sampel = collect($sampelRaw)->map(function ($s, $i) {
+            if (is_array($s)) {
+                $path = $s['path'] ?? '';
+                $url = !empty($s['url']) ? $s['url'] : ($path ? asset($path) : '');
+                return ['judul' => $s['judul'] ?? ($path ? basename($path) : ('Sampel #' . ($i + 1))), 'url' => $url];
+            }
+            return ['judul' => basename((string) $s), 'url' => asset((string) $s)];
+        })->all();
+
+        return [
+            'id'           => $row->id,
+            'nama'         => $row->nama ?? '-',
+            'whatsapp'     => $row->no_whatsapp ?? '-',
+            'email'        => $row->email ?? '-',
+            'spesialisasi' => $spes,
+            'status'       => $row->status_verifikasi ?? 'Menunggu Verif.',
+            'komisi'       => (int) ($row->komisi_persen ?? 70),
+            'sampel'       => $sampel,
+        ];
+    })->all();
 @endphp
 
 @section('konten')
@@ -88,7 +71,9 @@
                             data-email="{{ $d['email'] }}"
                             data-spesialisasi='@json($d['spesialisasi'])'
                             data-komisi="{{ $d['komisi'] }}"
-                            data-sampel='@json($d['sampel'])'>
+                            data-sampel='@json($d['sampel'])'
+                            data-url-setujui="{{ route('admin.verifikasi-desainer.setujui', $d['id']) }}"
+                            data-url-tolak="{{ route('admin.verifikasi-desainer.tolak', $d['id']) }}">
                             <td class="nama" data-label="Desainer">
                                 <strong>{{ $d['nama'] }}</strong>
                                 <small>{{ $d['whatsapp'] }}</small>
@@ -114,16 +99,25 @@
             </table>
         </div>
 
-        <div class="ad-kosong" id="kosongVerifikasiAdmin" hidden>
+        <div class="ad-kosong" id="kosongVerifikasiAdmin" @if(count($daftarPendaftarDesainer) > 0) hidden @endif>
             <i class="fa-solid fa-user-check"></i>
             <strong>Tidak ada pengajuan verifikasi desainer</strong>
             <p>Seluruh pendaftaran desainer freelance telah ditinjau.</p>
         </div>
     </section>
 
+    {{-- Form Tersembunyi untuk Tolak Pengajuan Desainer (PUT) --}}
+    <form id="formTolakDesainerAdmin" action="" method="POST" style="display:none;">
+        @csrf
+        @method('PUT')
+        <input type="hidden" name="alasan" id="inputAlasanTolakDesainer" value="">
+    </form>
+
     {{-- ===== Modal TINJAU DESAINER sesuai Wireframe 1 Tengah Kanan ===== --}}
     <dialog class="ad-dlg" id="modalTinjauDesainer" aria-labelledby="judulTinjauDesainer">
-        <form id="formTinjauDesainer" action="#" method="POST" novalidate>
+        <form id="formTinjauDesainer" action="" method="POST" novalidate>
+            @csrf
+            @method('PUT')
             <div class="ad-dlg-kepala">
                 <h2 id="judulTinjauDesainer">TINJAU DESAINER</h2>
                 <button type="button" class="ad-ikon" data-tutup-dlg aria-label="Tutup">

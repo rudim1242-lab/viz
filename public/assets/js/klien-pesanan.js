@@ -1,8 +1,8 @@
 /* ==========================================================================
-   Viz3D — Modul #4: Memesan dan Membayar Layanan (Wizard 5 Langkah, Vanilla JS)
+   Viz3D — Modul #4: Memesan dan Membayar Layanan (Terhubung 100% ke Database)
    - S4-2-b : Membuat Pesanan (Langkah 1 - 4)
-   - S4-8-a : Memilih Desainer (Otomatis / Pilih Sendiri)
-   - S4-2-d : Melakukan Pembayaran & Popup Pembayaran Berhasil ([No. Pesanan])
+   - S4-8-a : Memilih Desainer (Otomatis / Pilih Sendiri dari DB users)
+   - S4-2-d : Submit Pembayaran Nyata ke Cpesanan@store & Popup Pembayaran Berhasil
    ========================================================================== */
 (function () {
     'use strict';
@@ -10,9 +10,11 @@
     const root = document.getElementById('halamanBuatPesanan');
     if (!root) return;
 
-    const KATALOG = JSON.parse(root.dataset.katalog || '{}');
+    const LAYANAN = JSON.parse(root.dataset.layanan || '[]');
+    const OPSI = JSON.parse(root.dataset.opsi || '{}');
     const DESAINER = JSON.parse(root.dataset.desainer || '[]');
     const METODE = JSON.parse(root.dataset.metode || '{}');
+    const noPesananSukses = (root.dataset.noPesananSukses || '').trim();
 
     const form = document.getElementById('formWizardPesanan');
     const judulEl = document.getElementById('judulWizardPesanan');
@@ -33,14 +35,21 @@
     const selectPenyedia = document.getElementById('pilihPenyediaBayar');
     const kotakQris = document.getElementById('kotakQrisBayar');
     const totalFinalEl = document.getElementById('totalBayarFinal');
+    const btnBayarPesan = document.getElementById('btnBayarPesan');
 
     const modalSukses = document.getElementById('modalBayarBerhasil');
     const noPesananEl = document.getElementById('nomorPesananHasil');
 
     let stepAktif = 1;
-    let fileTerpilih = [];
+    let fileAktif = null;
 
     /* ---------------- Utilitas ---------------- */
+    function escapeHtml(teks) {
+        const div = document.createElement('div');
+        div.textContent = teks ?? '';
+        return div.innerHTML;
+    }
+
     function formatRupiah(angka) {
         return 'Rp ' + Number(angka || 0).toLocaleString('id-ID');
     }
@@ -61,10 +70,9 @@
         return form.querySelector('input[name="kategori"]:checked')?.value || 'Desain Grafis';
     }
 
-    function paketTerpilih() {
-        const kode = form.querySelector('input[name="paket"]:checked')?.value;
-        const daftar = KATALOG[kategoriTerpilih()]?.paket || [];
-        return daftar.find((p) => p.kode === kode) || daftar[0] || null;
+    function layananTerpilih() {
+        const idPilih = Number(form.querySelector('input[name="id_layanan"]:checked')?.value || 0);
+        return LAYANAN.find((l) => Number(l.id) === idPilih) || null;
     }
 
     function setGalat(step, pesan) {
@@ -72,35 +80,40 @@
         if (el) el.textContent = pesan || '';
     }
 
-    /* ---------------- 1. Sinkronisasi Kategori -> Jenis, Paket, Format, Desainer ---------------- */
+    /* ---------------- 1. Sinkronisasi Kategori -> Layanan DB, Jenis, Format, Desainer DB ---------------- */
     function muatOpsiKategori() {
         const kat = kategoriTerpilih();
-        const data = KATALOG[kat];
-        if (!data) return;
+        const opsi = OPSI[kat] || { jenis: [], format: [] };
+        const daftarLayanan = LAYANAN.filter((l) => l.kategori === kat);
 
-        // Jenis Pekerjaan
-        selectJenis.innerHTML = data.jenis
-            .map((j) => `<option value="${j}">${j}</option>`)
+        selectJenis.innerHTML = opsi.jenis
+            .map((j) => `<option value="${escapeHtml(j)}">${escapeHtml(j)}</option>`)
             .join('');
 
-        // Format Hasil
-        selectFormat.innerHTML = data.format
-            .map((f) => `<option value="${f}">${f}</option>`)
+        selectFormat.innerHTML = opsi.format
+            .map((f) => `<option value="${escapeHtml(f)}">${escapeHtml(f)}</option>`)
             .join('');
 
-        // Kartu Paket (Basic / Standard / Premium)
-        wadahPaket.innerHTML = data.paket.map((p, idx) => `
-            <label class="od-pilih">
-                <input type="radio" name="paket" value="${p.kode}" ${idx === 1 ? 'checked' : ''}>
-                <span class="od-kotak od-paket">
-                    <strong>${p.kode}</strong>
-                    <span class="harga">${formatRupiah(p.harga)}</span>
-                    <small>${p.ket}</small>
-                </span>
-            </label>
-        `).join('');
+        if (daftarLayanan.length === 0) {
+            wadahPaket.innerHTML = `
+                <div class="p-3 rounded-3 border bg-light text-secondary small" style="grid-column:1 / -1;">
+                    Belum ada paket layanan aktif untuk kategori <strong>${escapeHtml(kat)}</strong> di basis data.
+                    Tambahkan layanan melalui <strong>Panel Admin &rarr; Kelola Layanan</strong>.
+                </div>
+            `;
+        } else {
+            wadahPaket.innerHTML = daftarLayanan.map((l, idx) => `
+                <label class="od-pilih">
+                    <input type="radio" name="id_layanan" value="${l.id}" ${idx === 0 ? 'checked' : ''}>
+                    <span class="od-kotak od-paket">
+                        <strong>${escapeHtml(l.nama)}</strong>
+                        <span class="harga">${formatRupiah(l.harga)}</span>
+                        <small>${escapeHtml(l.ket)} (${l.estimasi} hari)</small>
+                    </span>
+                </label>
+            `).join('');
+        }
 
-        // Perbarui opsi Desainer sesuai kategori keahlian
         muatOpsiDesainer();
     }
 
@@ -115,15 +128,23 @@
             return;
         }
 
-        const cocok = DESAINER.filter((d) => d.spesialisasi.includes(kat));
+        const cocok = DESAINER.filter((d) => Array.isArray(d.spesialisasi) && d.spesialisasi.includes(kat));
         selectDesainer.disabled = false;
+
+        if (cocok.length === 0) {
+            selectDesainer.innerHTML = '<option value="">Belum ada desainer tersedia (akan masuk antrean)</option>';
+            infoDesainer.textContent = 'Belum ada desainer aktif dengan spesialisasi ' + kat + '. Pesanan akan otomatis masuk antrean Admin.';
+            return;
+        }
+
         selectDesainer.innerHTML =
             '<option value="">-- Pilih Nama Desainer --</option>' +
             cocok.map((d) => {
                 const penuh = d.status === 'Penuh';
-                return `<option value="${d.nama}" ${penuh ? 'disabled' : ''}>${d.nama} (${d.status} • Beban ${d.beban})</option>`;
+                return `<option value="${d.id}" data-nama="${escapeHtml(d.nama)}" ${penuh ? 'disabled' : ''}>${escapeHtml(d.nama)} (${escapeHtml(d.status)} • Beban ${escapeHtml(d.beban)})</option>`;
             }).join('');
-        infoDesainer.textContent = 'Menampilkan desainer dengan spesialisasi ' + kat + '. Desainer berstatus Penuh tidak dapat dipilih.';
+
+        infoDesainer.textContent = 'Menampilkan desainer aktif spesialisasi ' + kat + ' dari database. Desainer berstatus Penuh tidak dapat dipilih.';
     }
 
     form.querySelectorAll('input[name="kategori"]').forEach((r) => {
@@ -134,39 +155,59 @@
         r.addEventListener('change', muatOpsiDesainer);
     });
 
-    /* ---------------- 2. Unggah File Referensi (Langkah 3) ---------------- */
+    /* ---------------- 2. Unggah File Referensi (JPG/PNG/PDF, Tersinkron ke Input Form) ---------------- */
     function renderDaftarFile() {
-        listFile.innerHTML = fileTerpilih.map((f, idx) => `
+        if (!fileAktif) {
+            listFile.innerHTML = '';
+            return;
+        }
+        listFile.innerHTML = `
             <li>
                 <i class="fa-regular fa-file-lines" style="color:var(--oranye);"></i>
-                <span class="nama" title="${f.name}">${f.name}</span>
-                <span class="ukuran">${formatUkuran(f.size)}</span>
-                <button type="button" data-hapus-ref="${idx}" aria-label="Hapus file">
+                <span class="nama" title="${escapeHtml(fileAktif.name)}">${escapeHtml(fileAktif.name)}</span>
+                <span class="ukuran">${formatUkuran(fileAktif.size)}</span>
+                <button type="button" data-hapus-ref="0" aria-label="Hapus file">
                     <i class="fa-solid fa-xmark"></i>
                 </button>
             </li>
-        `).join('');
+        `;
     }
 
-    function tambahFile(files) {
-        [...files].forEach((f) => {
-            if (f.size > 25 * 1024 * 1024) {
-                Swal.fire({
-                    toast: true, position: 'top-end', timer: 2600, showConfirmButton: false,
-                    icon: 'warning', title: `File "${f.name}" melebihi batas 25 MB.`
-                });
-                return;
-            }
-            if (!fileTerpilih.some((x) => x.name === f.name && x.size === f.size)) {
-                fileTerpilih.push(f);
-            }
-        });
+    function setFileReferensi(file) {
+        if (!file) return;
+        const ekstensiValid = /\.(jpe?g|png|pdf)$/i;
+        if (!ekstensiValid.test(file.name)) {
+            Swal.fire({
+                toast: true, position: 'top-end', timer: 2800, showConfirmButton: false,
+                icon: 'warning', title: 'Format file referensi harus JPG, PNG, atau PDF.'
+            });
+            inputFile.value = '';
+            return;
+        }
+        if (file.size > 10 * 1024 * 1024) {
+            Swal.fire({
+                toast: true, position: 'top-end', timer: 2800, showConfirmButton: false,
+                icon: 'warning', title: `File "${file.name}" melebihi batas 10 MB.`
+            });
+            inputFile.value = '';
+            return;
+        }
+
+        fileAktif = file;
+
+        // Sinkronkan ke inputFile agar terkirim pada form POST multipart
+        if (typeof DataTransfer !== 'undefined') {
+            const dt = new DataTransfer();
+            dt.items.add(file);
+            inputFile.files = dt.files;
+        }
         renderDaftarFile();
     }
 
     inputFile.addEventListener('change', () => {
-        if (inputFile.files.length) tambahFile(inputFile.files);
-        inputFile.value = '';
+        if (inputFile.files && inputFile.files[0]) {
+            setFileReferensi(inputFile.files[0]);
+        }
     });
 
     ['dragenter', 'dragover'].forEach((ev) => zonaDrop.addEventListener(ev, (e) => {
@@ -178,37 +219,36 @@
         zonaDrop.classList.remove('seret');
     }));
     zonaDrop.addEventListener('drop', (e) => {
-        if (e.dataTransfer?.files?.length) tambahFile(e.dataTransfer.files);
+        if (e.dataTransfer?.files?.[0]) setFileReferensi(e.dataTransfer.files[0]);
     });
 
     listFile.addEventListener('click', (e) => {
-        const btn = e.target.closest('[data-hapus-ref]');
-        if (!btn) return;
-        fileTerpilih.splice(Number(btn.dataset.hapusRef), 1);
+        if (!e.target.closest('[data-hapus-ref]')) return;
+        fileAktif = null;
+        inputFile.value = '';
         renderDaftarFile();
     });
 
-    /* ---------------- 3. Ringkasan Pesanan (Langkah 4) & Metode Pembayaran (Langkah 5) ---------------- */
+    /* ---------------- 3. Ringkasan Pesanan (Langkah 4) & Pembayaran (Langkah 5) ---------------- */
     function isiRingkasan() {
         const kat = kategoriTerpilih();
-        const paket = paketTerpilih();
+        const lay = layananTerpilih();
         const modeDes = form.querySelector('input[name="mode_desainer"]:checked')?.value || 'Otomatis';
+        const optTerpilih = selectDesainer.options[selectDesainer.selectedIndex];
         const namaDes = modeDes === 'Pilih Sendiri' && selectDesainer.value
-            ? selectDesainer.value
+            ? (optTerpilih?.dataset?.nama || optTerpilih?.textContent || 'Dipilih Sendiri')
             : 'Otomatis (Dipilihkan Sistem)';
 
-        document.getElementById('ringkasLayanan').textContent = `${kat} — Paket ${paket ? paket.kode : '-'}`;
+        document.getElementById('ringkasLayanan').textContent = lay ? `${kat} — ${lay.nama}` : kat;
         document.getElementById('ringkasNama').textContent = document.getElementById('namaProyek').value.trim() || '-';
         document.getElementById('ringkasJenis').textContent = selectJenis.value || '-';
         document.getElementById('ringkasDeadline').textContent = formatTanggal(document.getElementById('tenggatProyek').value);
-        document.getElementById('ringkasFile').textContent = fileTerpilih.length
-            ? fileTerpilih.map((f) => f.name).join(', ')
-            : 'Tidak ada file diunggah';
+        document.getElementById('ringkasFile').textContent = fileAktif ? fileAktif.name : 'Tidak ada file diunggah';
         document.getElementById('ringkasLink').textContent = document.getElementById('linkReferensi').value.trim() || '-';
         document.getElementById('ringkasFormat').textContent = selectFormat.value || '-';
         document.getElementById('ringkasDesainer').textContent = namaDes;
 
-        const hargaFmt = formatRupiah(paket ? paket.harga : 0);
+        const hargaFmt = formatRupiah(lay ? lay.harga : 0);
         document.getElementById('ringkasTotal').textContent = hargaFmt;
         totalFinalEl.textContent = hargaFmt;
     }
@@ -220,11 +260,11 @@
         if (metode === 'QRIS') {
             grupPenyedia.hidden = true;
             kotakQris.hidden = false;
-            selectPenyedia.innerHTML = `<option value="${daftar[0] || 'QRIS'}">${daftar[0] || 'QRIS'}</option>`;
+            selectPenyedia.innerHTML = `<option value="${escapeHtml(daftar[0] || 'QRIS')}">${escapeHtml(daftar[0] || 'QRIS')}</option>`;
         } else {
             grupPenyedia.hidden = false;
             kotakQris.hidden = true;
-            selectPenyedia.innerHTML = daftar.map((o) => `<option value="${o}">${o}</option>`).join('');
+            selectPenyedia.innerHTML = daftar.map((o) => `<option value="${escapeHtml(o)}">${escapeHtml(o)}</option>`).join('');
         }
     }
 
@@ -237,8 +277,8 @@
         setGalat(step, '');
 
         if (step === 1) {
-            if (!selectJenis.value || !paketTerpilih()) {
-                setGalat(1, 'Pilih kategori, jenis pekerjaan, dan paket layanan terlebih dahulu.');
+            if (!selectJenis.value || !layananTerpilih()) {
+                setGalat(1, 'Pilih kategori, jenis pekerjaan, dan paket layanan aktif terlebih dahulu.');
                 return false;
             }
         }
@@ -261,7 +301,7 @@
                 setGalat(2, 'Tenggat Yang Diinginkan wajib dipilih.');
                 return false;
             }
-            if (modeDes === 'Pilih Sendiri' && !selectDesainer.value) {
+            if (modeDes === 'Pilih Sendiri' && !selectDesainer.value && DESAINER.length > 0) {
                 setGalat(2, 'Pilih Nama Desainer atau ubah pilihan ke Otomatis.');
                 return false;
             }
@@ -280,10 +320,8 @@
 
     function pindahStep(targetStep) {
         stepAktif = targetStep;
-
         if (stepAktif >= 4) isiRingkasan();
 
-        // Ubah judul kartu: "Buat Pesanan" (1-4) -> "Pembayaran" (5) sesuai Wireframe 4
         judulEl.textContent = stepAktif === 5 ? 'Pembayaran' : 'Buat Pesanan';
 
         panes.forEach((p) => {
@@ -312,31 +350,29 @@
         });
     });
 
-    /* ---------------- 5. Submit Pembayaran & Popup Pembayaran Berhasil (S4-2-d) ---------------- */
-    function buatNoPesanan() {
-        const d = new Date();
-        const tgl = `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`;
-        const acak = String(Math.floor(100 + Math.random() * 900));
-        return `VIZ-${tgl}-${acak}`;
-    }
-
+    /* ---------------- 5. Submit Nyata ke Server (Cpesanan@store) ---------------- */
     form.addEventListener('submit', (e) => {
-        e.preventDefault();
         const metode = form.querySelector('input[name="metode_bayar"]:checked')?.value;
-        if (!metode) {
-            setGalat(5, 'Pilih metode pembayaran terlebih dahulu.');
+        if (!metode || !layananTerpilih()) {
+            e.preventDefault();
+            setGalat(5, 'Pastikan paket layanan dan metode pembayaran sudah dipilih.');
             return;
         }
+        if (btnBayarPesan) {
+            btnBayarPesan.disabled = true;
+            btnBayarPesan.textContent = 'Memproses...';
+        }
+    });
 
-        const noPesanan = buatNoPesanan();
-        noPesananEl.textContent = noPesanan;
-
+    /* ---------------- 6. Tampilkan Popup Pembayaran Berhasil dari Flash Session DB ---------------- */
+    if (noPesananSukses && modalSukses) {
+        if (noPesananEl) noPesananEl.textContent = noPesananSukses;
         if (typeof modalSukses.showModal === 'function') {
             modalSukses.showModal();
         } else {
             modalSukses.setAttribute('open', '');
         }
-    });
+    }
 
     document.getElementById('btnSalinNoPesanan')?.addEventListener('click', () => {
         navigator.clipboard?.writeText(noPesananEl.textContent.trim()).then(() => {

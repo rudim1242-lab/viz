@@ -1,0 +1,158 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
+
+/**
+ * Model Modul #3 — Informasi Layanan & Galeri Portofolio Publik
+ * Menggunakan Query Builder (DB::table) sepenuhnya tanpa Eloquent ORM.
+ */
+class Mpublik
+{
+    private function tabelTersedia(string $namaTabel): bool
+    {
+        try {
+            return Schema::hasTable($namaTabel);
+        } catch (\Throwable $e) {
+            return false;
+        }
+    }
+
+    /**
+     * S5-1-a / S4-1-a: Ambil daftar layanan berstatus Aktif dari tabel katalog_layanan (Modul #1).
+     */
+    public function layananAktif(?string $kategori = null): Collection
+    {
+        if (!$this->tabelTersedia('katalog_layanan')) {
+            return collect();
+        }
+
+        try {
+            $query = DB::table('katalog_layanan')
+                ->where('status_aktif', 1);
+
+            if (!empty($kategori)) {
+                $query->where('kategori', $kategori);
+            }
+
+            return $query->orderBy('harga', 'asc')->get();
+        } catch (\Throwable $e) {
+            return collect();
+        }
+    }
+
+    /**
+     * S5-1-b / S4-1-b: Ambil karya portofolio publik dengan leftJoin tabel users.
+     * Karya milik desainer yang akunnya dinonaktifkan Admin tidak ikut tampil.
+     */
+    public function portofolioPublik(?string $kategori = null, ?int $limit = null): Collection
+    {
+        if (!$this->tabelTersedia('mengelola_portofolio')) {
+            return collect();
+        }
+
+        try {
+            $query = DB::table('mengelola_portofolio')
+                ->leftJoin('users', 'mengelola_portofolio.id_desainer', '=', 'users.id')
+                ->select(
+                    'mengelola_portofolio.id',
+                    'mengelola_portofolio.id_portofolio',
+                    'mengelola_portofolio.id_desainer',
+                    'mengelola_portofolio.kategori',
+                    'mengelola_portofolio.nama_karya',
+                    'mengelola_portofolio.deskripsi',
+                    'mengelola_portofolio.file_karya',
+                    'mengelola_portofolio.tipe_file',
+                    'mengelola_portofolio.created_at',
+                    'users.name as nama_desainer',
+                    'users.status_akun as status_desainer'
+                )
+                ->where(function ($q) {
+                    $q->whereNull('users.status_akun')
+                      ->orWhere('users.status_akun', 'Aktif');
+                });
+
+            if (!empty($kategori)) {
+                $query->where('mengelola_portofolio.kategori', $kategori);
+            }
+
+            $query->orderBy('mengelola_portofolio.created_at', 'desc');
+
+            if ($limit !== null && $limit > 0) {
+                $query->limit($limit);
+            }
+
+            return $query->get();
+        } catch (\Throwable $e) {
+            return collect();
+        }
+    }
+
+    /**
+     * Ambil daftar desainer berstatus Aktif dari tabel users untuk bagian Tim Kami.
+     */
+    public function desainerAktif(): Collection
+    {
+        if (!$this->tabelTersedia('users')) {
+            return collect();
+        }
+
+        try {
+            return DB::table('users')
+                ->select('id', 'name', 'spesialisasi', 'status_ketersediaan', 'tipe_desainer')
+                ->where('level', 'desainer')
+                ->where('status_akun', 'Aktif')
+                ->orderBy('name', 'asc')
+                ->get();
+        } catch (\Throwable $e) {
+            return collect();
+        }
+    }
+
+    /**
+     * Hitung statistik ringkas langsung dari database (tanpa angka dummy).
+     */
+    public function statistikRingkas(): array
+    {
+        $totalPorto = 0;
+        $totalLayanan = 0;
+        $totalDesainer = 0;
+        $totalKlien = 0;
+
+        try {
+            if ($this->tabelTersedia('mengelola_portofolio')) {
+                $totalPorto = DB::table('mengelola_portofolio')
+                    ->leftJoin('users', 'mengelola_portofolio.id_desainer', '=', 'users.id')
+                    ->where(function ($q) {
+                        $q->whereNull('users.status_akun')
+                          ->orWhere('users.status_akun', 'Aktif');
+                    })
+                    ->count();
+            }
+            if ($this->tabelTersedia('katalog_layanan')) {
+                $totalLayanan = DB::table('katalog_layanan')->where('status_aktif', 1)->count();
+            }
+            if ($this->tabelTersedia('users')) {
+                $totalDesainer = DB::table('users')
+                    ->where('level', 'desainer')
+                    ->where('status_akun', 'Aktif')
+                    ->count();
+                $totalKlien = DB::table('users')
+                    ->where('level', 'klien')
+                    ->count();
+            }
+        } catch (\Throwable $e) {
+            // Biarkan 0 saat koneksi basis data belum aktif
+        }
+
+        return [
+            ['angka' => $totalPorto,    'akhiran' => '', 'label' => 'Karya Portofolio'],
+            ['angka' => $totalLayanan,  'akhiran' => '', 'label' => 'Layanan Aktif'],
+            ['angka' => $totalDesainer, 'akhiran' => '', 'label' => 'Desainer Aktif'],
+            ['angka' => $totalKlien,    'akhiran' => '', 'label' => 'Klien Terdaftar'],
+        ];
+    }
+}

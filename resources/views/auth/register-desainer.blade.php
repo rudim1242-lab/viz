@@ -21,7 +21,7 @@
             </a>
 
             <div class="panel-teks">
-                <small>Mitra Kreator Viz3D (S5-4 &amp; S4-11)</small>
+
                 <h2>Bergabung sebagai Desainer Grafis atau 3D Artist Freelance &amp; dapatkan proyek kreatif.</h2>
             </div>
         </div>
@@ -121,6 +121,24 @@
                         @enderror
                     </div>
 
+                    {{-- Unggah Pas Foto Desainer --}}
+                    <div class="field">
+                        <label for="pas_foto">Unggah Pas Foto</label>
+                        <div style="display:flex;align-items:center;gap:.75rem;">
+                            <div id="previewPasFotoWrap"
+                                 style="width:52px;height:52px;border-radius:12px;border:1.5px solid #e4e4e4;background:#fafafa;display:grid;place-items:center;overflow:hidden;flex-shrink:0;color:#9ca3af;">
+                                <i class="fa-regular fa-user" style="font-size:1.15rem;"></i>
+                            </div>
+                            <input type="file" id="pas_foto" name="pas_foto"
+                                   accept="image/jpeg,image/png,image/webp"
+                                   style="flex:1;min-width:0;padding:.55rem;border:1.5px dashed #cfcfcf;border-radius:12px;background:#fafafa;font-size:.85rem;">
+                        </div>
+                        <p class="bantuan" id="infoPasFoto">Format: JPG, PNG, atau WEBP (Maks. 2 MB). Digunakan sebagai foto profil desainer.</p>
+                        @error('pas_foto')
+                            <p class="bantuan" style="color:#E00000;font-weight:600;">{{ $message }}</p>
+                        @enderror
+                    </div>
+
                     {{-- Unggah 1-3 Sampel Portofolio / CV --}}
                     <div class="field">
                         <label for="sampel_portofolio">Unggah Sampel Portofolio / CV (1 – 3 File)</label>
@@ -178,6 +196,7 @@
         </div>
     </div>
 
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
     <script>
         document.querySelectorAll('[data-toggle-sandi]').forEach(function (btn) {
             btn.addEventListener('click', function () {
@@ -189,6 +208,21 @@
             });
         });
 
+        var inputPasFoto = document.getElementById('pas_foto');
+        var previewPasFotoWrap = document.getElementById('previewPasFotoWrap');
+        var infoPasFoto = document.getElementById('infoPasFoto');
+        if (inputPasFoto && previewPasFotoWrap) {
+            inputPasFoto.addEventListener('change', function () {
+                var file = inputPasFoto.files && inputPasFoto.files[0];
+                if (!file) return;
+                var url = URL.createObjectURL(file);
+                previewPasFotoWrap.innerHTML = '<img src="' + url + '" alt="Pratinjau Pas Foto" style="width:100%;height:100%;object-fit:cover;">';
+                if (infoPasFoto) {
+                    infoPasFoto.innerHTML = '<strong>Pas foto dipilih:</strong> ' + file.name;
+                }
+            });
+        }
+
         var inputSampel = document.getElementById('sampel_portofolio');
         var infoSampel = document.getElementById('infoFileSampel');
         if (inputSampel && infoSampel) {
@@ -199,6 +233,30 @@
                     files.map(function (f) { return f.name; }).join(', ');
             });
         }
+
+        @if ($errors->any())
+            Swal.fire({
+                icon: 'warning',
+                title: 'Periksa Kembali Form Pendaftaran',
+                html: @json('<ul style="text-align:left;margin:0;padding-left:1.2rem;">' . collect($errors->all())->map(fn ($e) => '<li>' . e($e) . '</li>')->implode('') . '</ul>'),
+                background: '#FFCB56',
+                color: '#3D2800',
+                iconColor: '#3D2800',
+                confirmButtonText: 'Perbaiki'
+            });
+        @endif
+
+        @if (session('status'))
+            Swal.fire({
+                icon: @json(session('status')['icon'] ?? 'success'),
+                title: @json(session('status')['judul'] ?? 'Berhasil'),
+                text: @json(session('status')['pesan'] ?? ''),
+                background: @json((session('status')['icon'] ?? 'success') === 'success' ? '#9FED72' : '#FFCB56'),
+                color: @json((session('status')['icon'] ?? 'success') === 'success' ? '#143601' : '#3D2800'),
+                iconColor: @json((session('status')['icon'] ?? 'success') === 'success' ? '#143601' : '#3D2800'),
+                confirmButtonText: 'Oke'
+            });
+        @endif
     </script>
 </body>
 </html>

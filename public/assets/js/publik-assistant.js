@@ -1,6 +1,6 @@
 /* ==========================================================================
-   Viz3D — Halaman Viz3D Assistant (Versi Sederhana, Vanilla JS)
-   Proses S5-2-a & S4-4-a : Bertanya ke ChatBot dan Menerima Rekomendasi
+   Viz3D — Halaman Viz3D Assistant (Terhubung 100% ke Cassistant@kirimPesan)
+   Proses S5-2-a & S4-4-a : Bertanya ke ChatBot dan Menerima Rekomendasi DB
    ========================================================================== */
 (function () {
     'use strict';
@@ -8,8 +8,11 @@
     const root = document.getElementById('halamanAssistant');
     if (!root) return;
 
-    const FAQ = JSON.parse(root.dataset.faq || '[]');
+    const urlTanya = root.dataset.urlTanya || '/assistant/tanya';
+    const urlOrder = root.dataset.urlOrder || '/pesanan/buat';
+    const chatbotAktif = root.dataset.aktif === '1';
     const tanyaAwal = (root.dataset.tanyaAwal || '').trim();
+    const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
 
     const sapaanEl = document.getElementById('tampilanSapaanAwal');
     const logEl = document.getElementById('logPesanChat');
@@ -19,6 +22,7 @@
     const form = document.getElementById('formChatAssistant');
     const inputPesan = document.getElementById('inputPesanAssistant');
     const selectCakupan = document.getElementById('selectCakupanLayanan');
+    const btnKirim = document.getElementById('btnKirimPesan');
     const galatEl = document.getElementById('galatChatAssistant');
 
     const inputFile = document.getElementById('inputFileChat');
@@ -27,6 +31,7 @@
     const ukuranLampiran = document.getElementById('ukuranLampiranChat');
     const btnHapusLampiran = document.getElementById('btnHapusLampiranChat');
 
+    const daftarFaqSidebar = document.getElementById('daftarFaqSidebar');
     const daftarRiwayat = document.getElementById('daftarRiwayatChat');
     const inputCariRiwayat = document.getElementById('inputCariRiwayat');
     const sidebar = document.getElementById('sidebarAssistant');
@@ -50,43 +55,13 @@
     }
 
     function gulirKeBawah() {
-        panelEl.scrollTo({ top: panelEl.scrollHeight, behavior: 'smooth' });
-    }
-
-    function cariJawabanFaq(pertanyaan, cakupan) {
-        const q = pertanyaan.toLowerCase();
-        let kandidat = null;
-        let skorTertinggi = 0;
-
-        FAQ.forEach((item) => {
-            let skor = 0;
-            if (cakupan !== 'Semua Layanan' && item.kategori === cakupan) skor += 2;
-            (item.kata_kunci || []).forEach((kk) => {
-                if (q.includes(kk.toLowerCase())) skor += 3;
-            });
-            if (skor > skorTertinggi) {
-                skorTertinggi = skor;
-                kandidat = item;
-            }
-        });
-
-        if (kandidat) return kandidat;
-        if (cakupan === '3D Modelling') return FAQ.find((f) => f.id === '3d_glb') || FAQ[0];
-        if (cakupan === 'Desain Grafis') return FAQ.find((f) => f.id === 'grafis_poster') || FAQ[0];
-
-        return {
-            jawaban:
-                'Untuk kebutuhan **' + cakupan + '**, kami menyarankan **Paket Standard** (3x revisi & file master HD). Pilih pintasan di samping untuk informasi paket atau cara order.',
-            paket: {
-                nama: 'Paket Standard — Rekomendasi Viz3D',
-                harga: 'Rp175.000 (Grafis) / Rp350.000 (3D)',
-                estimasi: '2 – 4 Hari Kerja • 3x Kuota Revisi'
-            }
-        };
+        if (panelEl) {
+            panelEl.scrollTo({ top: panelEl.scrollHeight, behavior: 'smooth' });
+        }
     }
 
     function tambahPesanUser(teks, fileNama, cakupan) {
-        sapaanEl.hidden = true;
+        if (sapaanEl) sapaanEl.hidden = true;
         const el = document.createElement('div');
         el.className = 'ap-simple-msg-user';
         const prefix = cakupan && cakupan !== 'Semua Layanan' ? `[${cakupan}] ` : '';
@@ -96,140 +71,170 @@
         gulirKeBawah();
     }
 
-    function tambahPesanBot(item) {
+    function tambahIndikatorKetik() {
         const el = document.createElement('div');
         el.className = 'ap-simple-msg-bot';
-
-        const paketHtml = item.paket
-            ? `<div class="ap-simple-paket">
-                   <strong>${escapeHtml(item.paket.nama)}</strong><br>
-                   <span class="oranye fw-bold">${escapeHtml(item.paket.harga)}</span>
-                   <small class="text-secondary"> &bull; ${escapeHtml(item.paket.estimasi)}</small>
-               </div>`
-            : '';
-
-        el.innerHTML = `
-            <div>${formatMarkdown(item.jawaban)}</div>
-            ${paketHtml}
-            <div class="ap-simple-actions">
-                <button type="button" class="utama" data-aksi-bot="order">Buat Pesanan</button>
-                <button type="button" data-topik="paket">Lihat Paket</button>
-                <button type="button" data-topik="cara_order">Cara Order</button>
-            </div>`;
+        el.innerHTML = '<div class="text-secondary small"><i class="fa-solid fa-spinner fa-spin me-1"></i> Mencari informasi &amp; rekomendasi layanan...</div>';
         logEl.appendChild(el);
         gulirKeBawah();
+        return el;
     }
 
-    function jalankanTopik(idTopik) {
-        const item = FAQ.find((f) => f.id === idTopik);
-        if (!item) return;
-        tutupSidebarMobile();
-        judulSesiEl.textContent = item.pertanyaan.slice(0, 42) + (item.pertanyaan.length > 42 ? '...' : '');
-        tambahPesanUser(item.pertanyaan, null, selectCakupan.value);
-        setTimeout(() => tambahPesanBot(item), 250);
-    }
+    function renderBalasanBot(elTarget, data) {
+        const daftarRekomendasi = Array.isArray(data.rekomendasi) ? data.rekomendasi : [];
+        const paketHtml = daftarRekomendasi.map((p) => {
+            const urlPesan = `${urlOrder}?kategori=${encodeURIComponent(p.kategori || '')}`;
+            return `
+                <div class="ap-simple-paket mt-2">
+                    <div class="d-flex justify-content-between align-items-start gap-2 flex-wrap">
+                        <strong>${escapeHtml(p.nama)}</strong>
+                        <span class="oranye fw-bold">${escapeHtml(p.harga)}</span>
+                    </div>
+                    <small class="text-secondary d-block">${escapeHtml(p.deskripsi)}</small>
+                    <small class="text-muted">${escapeHtml(p.kategori)} &bull; ${escapeHtml(p.estimasi)}</small>
+                    <div class="mt-2">
+                        <a href="${escapeHtml(urlPesan)}" class="btn btn-sm btn-dark">Order Sekarang</a>
+                    </div>
+                </div>
+            `;
+        }).join('');
 
-    function kirimManual(teksMentah) {
-        const teks = teksMentah.trim();
-        if (!teks) {
-            galatEl.textContent = 'Ketikkan pertanyaan Anda terlebih dahulu.';
-            return;
-        }
-        galatEl.textContent = '';
-
-        const cakupan = selectCakupan.value;
-        const fileNama = inputFile.files[0] ? inputFile.files[0].name : null;
-
-        judulSesiEl.textContent = teks.slice(0, 42) + (teks.length > 42 ? '...' : '');
-        tambahPesanUser(teks, fileNama, cakupan);
-        tambahRiwayat(teks);
-
-        inputPesan.value = '';
-        resetLampiran();
-
-        const jawaban = cariJawabanFaq(teks, cakupan);
-        setTimeout(() => tambahPesanBot(jawaban), 300);
+        elTarget.innerHTML = `
+            <div>${formatMarkdown(data.jawaban || 'Tidak ada jawaban ditemukan.')}</div>
+            ${paketHtml}
+        `;
+        gulirKeBawah();
     }
 
     function tambahRiwayat(judul) {
         if (!daftarRiwayat) return;
         const li = document.createElement('li');
         li.dataset.judul = judul.toLowerCase();
-        li.innerHTML = `<button type="button" data-pertanyaan-ulang="${escapeHtml(judul)}">${escapeHtml(judul)}</button>`;
+        li.innerHTML = `<button type="button" data-tanya-faq="${escapeHtml(judul)}">${escapeHtml(judul)}</button>`;
         daftarRiwayat.prepend(li);
     }
 
-    root.addEventListener('click', (e) => {
-        const btnTopik = e.target.closest('[data-topik]');
-        if (btnTopik) {
-            jalankanTopik(btnTopik.dataset.topik);
+    async function kirimKeServer(teksMentah) {
+        if (!chatbotAktif) {
+            if (galatEl) galatEl.textContent = 'Layanan Viz3D Assistant sedang dinonaktifkan sementara oleh Admin.';
             return;
         }
-        const btnUlang = e.target.closest('[data-pertanyaan-ulang]');
-        if (btnUlang) {
-            tutupSidebarMobile();
-            kirimManual(btnUlang.dataset.pertanyaanUlang);
+
+        const teks = (teksMentah || '').trim();
+        if (!teks) {
+            if (galatEl) galatEl.textContent = 'Ketikkan pertanyaan Anda terlebih dahulu.';
             return;
         }
-        if (e.target.closest('[data-aksi-bot="order"]')) {
-            Swal.fire({
-                icon: 'success',
-                title: 'Lanjut ke Pemesanan',
-                text: 'Rekomendasi paket telah dipilih. Anda akan diarahkan ke halaman Buat Pesanan (Modul #4).',
-                background: '#9FED72',
-                color: '#143601',
-                iconColor: '#143601',
-                confirmButtonText: 'Oke'
+        if (galatEl) galatEl.textContent = '';
+
+        const cakupan = selectCakupan ? selectCakupan.value : 'Semua Layanan';
+        const fileNama = inputFile && inputFile.files[0] ? inputFile.files[0].name : null;
+
+        if (judulSesiEl) {
+            judulSesiEl.textContent = teks.slice(0, 42) + (teks.length > 42 ? '...' : '');
+        }
+
+        tambahPesanUser(teks, fileNama, cakupan);
+        tambahRiwayat(teks);
+
+        if (inputPesan) inputPesan.value = '';
+        resetLampiran();
+
+        const loaderEl = tambahIndikatorKetik();
+        if (btnKirim) btnKirim.disabled = true;
+
+        try {
+            const resp = await fetch(urlTanya, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Accept': 'application/json',
+                    'X-CSRF-TOKEN': csrfToken
+                },
+                body: JSON.stringify({ pesan: teks, cakupan: cakupan })
             });
+
+            const data = await resp.json();
+            if (!resp.ok) {
+                renderBalasanBot(loaderEl, {
+                    jawaban: data.message || 'Gagal memproses pertanyaan. Silakan coba lagi.',
+                    rekomendasi: []
+                });
+            } else {
+                renderBalasanBot(loaderEl, data);
+            }
+        } catch (err) {
+            renderBalasanBot(loaderEl, {
+                jawaban: 'Terjadi gangguan koneksi ke server saat menghubungi Viz3D Assistant.',
+                rekomendasi: []
+            });
+        } finally {
+            if (btnKirim && chatbotAktif) btnKirim.disabled = false;
         }
-    });
-
-    form.addEventListener('submit', (e) => {
-        e.preventDefault();
-        kirimManual(inputPesan.value);
-    });
-
-    inputPesan.addEventListener('keydown', (e) => {
-        if (e.key === 'Enter' && !e.shiftKey) {
-            e.preventDefault();
-            kirimManual(inputPesan.value);
-        }
-    });
-
-    inputPesan.addEventListener('input', () => {
-        galatEl.textContent = '';
-    });
-
-    function resetLampiran() {
-        inputFile.value = '';
-        kotakLampiran.hidden = true;
     }
 
-    inputFile.addEventListener('change', () => {
-        const f = inputFile.files[0];
-        if (!f) return resetLampiran();
-        namaLampiran.textContent = f.name;
-        ukuranLampiran.textContent = (f.size / 1024).toFixed(1) + ' KB';
-        kotakLampiran.hidden = false;
+    root.addEventListener('click', (e) => {
+        const btnFaq = e.target.closest('[data-tanya-faq]');
+        if (btnFaq) {
+            tutupSidebarMobile();
+            kirimKeServer(btnFaq.getAttribute('data-tanya-faq'));
+        }
     });
 
-    btnHapusLampiran.addEventListener('click', resetLampiran);
+    if (form) {
+        form.addEventListener('submit', (e) => {
+            e.preventDefault();
+            kirimKeServer(inputPesan ? inputPesan.value : '');
+        });
+    }
+
+    if (inputPesan) {
+        inputPesan.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter' && !e.shiftKey) {
+                e.preventDefault();
+                kirimKeServer(inputPesan.value);
+            }
+        });
+        inputPesan.addEventListener('input', () => {
+            if (galatEl) galatEl.textContent = '';
+        });
+    }
+
+    function resetLampiran() {
+        if (inputFile) inputFile.value = '';
+        if (kotakLampiran) kotakLampiran.hidden = true;
+    }
+
+    if (inputFile) {
+        inputFile.addEventListener('change', () => {
+            const f = inputFile.files[0];
+            if (!f) return resetLampiran();
+            if (namaLampiran) namaLampiran.textContent = f.name;
+            if (ukuranLampiran) ukuranLampiran.textContent = (f.size / 1024).toFixed(1) + ' KB';
+            if (kotakLampiran) kotakLampiran.hidden = false;
+        });
+    }
+
+    if (btnHapusLampiran) btnHapusLampiran.addEventListener('click', resetLampiran);
 
     document.getElementById('btnChatBaru')?.addEventListener('click', () => {
-        logEl.innerHTML = '';
-        sapaanEl.hidden = false;
-        judulSesiEl.textContent = 'Chat Baru';
-        inputPesan.value = '';
-        galatEl.textContent = '';
+        if (logEl) logEl.innerHTML = '';
+        if (sapaanEl) sapaanEl.hidden = false;
+        if (judulSesiEl) judulSesiEl.textContent = 'Chat Baru';
+        if (inputPesan) inputPesan.value = '';
+        if (galatEl) galatEl.textContent = '';
         resetLampiran();
         tutupSidebarMobile();
     });
 
-    if (inputCariRiwayat && daftarRiwayat) {
+    if (inputCariRiwayat) {
         inputCariRiwayat.addEventListener('input', () => {
             const kata = inputCariRiwayat.value.trim().toLowerCase();
-            daftarRiwayat.querySelectorAll('li').forEach((li) => {
-                li.hidden = Boolean(kata && !(li.dataset.judul || '').includes(kata));
+            [daftarFaqSidebar, daftarRiwayat].forEach((ul) => {
+                if (!ul) return;
+                ul.querySelectorAll('li[data-judul]').forEach((li) => {
+                    li.hidden = Boolean(kata && !(li.dataset.judul || '').includes(kata));
+                });
             });
         });
     }
@@ -246,5 +251,7 @@
     document.getElementById('btnTutupSidebarAp')?.addEventListener('click', tutupSidebarMobile);
     backdrop?.addEventListener('click', tutupSidebarMobile);
 
-    if (tanyaAwal) kirimManual(tanyaAwal);
+    if (tanyaAwal && chatbotAktif) {
+        kirimKeServer(tanyaAwal);
+    }
 })();

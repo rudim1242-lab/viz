@@ -21,7 +21,6 @@
             </a>
 
             <div class="panel-teks">
-                <small>Registrasi Akun Klien (S5-3)</small>
                 <h2>Wujudkan desain grafis &amp; visualisasi 3D impianmu bersama tim kreatif Viz3D.</h2>
             </div>
         </div>

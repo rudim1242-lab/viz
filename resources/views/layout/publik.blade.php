@@ -9,6 +9,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>{{ $judul ?? 'Viz3D — Jasa Desain Grafis & 3D Modelling Imersif' }}</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -188,7 +189,7 @@
                                     </a>
                                 </li>
                                 <li>
-                                    <a class="dropdown-item tautan-modul-lain" href="#hasil-final" data-fitur="Hasil Final (Panel Desainer)">
+                                    <a class="dropdown-item" href="{{ route('desainer.hasil-final') }}">
                                         <i class="fa-solid fa-cloud-arrow-up"></i>
                                         <span>Hasil Final</span>
                                     </a>
