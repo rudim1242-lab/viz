@@ -2,6 +2,7 @@
     $userAktif = auth()->user();
     $modeKlien = $userAktif !== null || request()->query('role') === 'klien';
     $namaKlien = $userAktif->name ?? 'Klien1';
+    $levelAktif = strtolower($userAktif->level ?? 'klien');
 @endphp
 <!DOCTYPE html>
 <html lang="id">
@@ -53,13 +54,13 @@
                         </a>
                         <ul class="dropdown-menu viz-nav-dd" aria-labelledby="ddPesananNav">
                             <li>
-                                <a class="dropdown-item tautan-modul-lain" href="#buat-pesanan" data-fitur="Buat Pesanan (Wizard 5 Langkah)">
+                                <a class="dropdown-item" href="{{ route('klien.pesanan.buat') }}">
                                     <i class="fa-solid fa-cart-plus"></i>
                                     <span>Buat Pesanan</span>
                                 </a>
                             </li>
                             <li>
-                                <a class="dropdown-item tautan-modul-lain" href="#lacak-pesanan" data-fitur="Lacak Progres Pesanan">
+                                <a class="dropdown-item" href="{{ route('klien.pesanan.lacak') }}">
                                     <i class="fa-solid fa-magnifying-glass-location"></i>
                                     <span>Lacak Pesanan</span>
                                 </a>
@@ -130,30 +131,113 @@
                                 </div>
                             </li>
                             <li><hr class="dropdown-divider"></li>
-                            <li>
-                                <a class="dropdown-item tautan-modul-lain" href="#profil" data-fitur="Profil Saya">
-                                    <i class="fa-regular fa-user"></i>
-                                    <span>Profil Saya</span>
-                                </a>
-                            </li>
-                            <li>
-                                <a class="dropdown-item" href="{{ route('register.desainer') }}">
-                                    <i class="fa-solid fa-wand-magic-sparkles"></i>
-                                    <span>Jadi Desainer</span>
-                                </a>
-                            </li>
-                            <li>
-                                <a class="dropdown-item tautan-modul-lain" href="#pesanan-saya" data-fitur="Pesanan Saya">
-                                    <i class="fa-solid fa-box-open"></i>
-                                    <span>Pesanan Saya</span>
-                                </a>
-                            </li>
-                            <li>
-                                <a class="dropdown-item tautan-modul-lain" href="#komplain-saya" data-fitur="Komplain Saya">
-                                    <i class="fa-solid fa-circle-exclamation"></i>
-                                    <span>Komplain Saya</span>
-                                </a>
-                            </li>
+                            @if ($levelAktif === 'admin')
+                                <li>
+                                    <a class="dropdown-item" href="{{ route('admin.layanan') }}">
+                                        <i class="fa-solid fa-layer-group"></i>
+                                        <span>Kelola Layanan</span>
+                                    </a>
+                                </li>
+                                <li>
+                                    <a class="dropdown-item" href="{{ route('admin.portofolio') }}">
+                                        <i class="fa-solid fa-images"></i>
+                                        <span>Kelola Portofolio</span>
+                                    </a>
+                                </li>
+                                <li>
+                                    <a class="dropdown-item" href="{{ route('admin.chatbot') }}">
+                                        <i class="fa-solid fa-robot"></i>
+                                        <span>Kelola Chatbot</span>
+                                    </a>
+                                </li>
+                                <li>
+                                    <a class="dropdown-item" href="{{ route('admin.verifikasi-desainer') }}">
+                                        <i class="fa-solid fa-user-check"></i>
+                                        <span>Verifikasi Desainer</span>
+                                    </a>
+                                </li>
+                                <li>
+                                    <a class="dropdown-item" href="{{ route('admin.akun-desainer') }}">
+                                        <i class="fa-solid fa-users-gear"></i>
+                                        <span>Kelola Akun Desainer</span>
+                                    </a>
+                                </li>
+                                <li>
+                                    <a class="dropdown-item" href="{{ route('admin.pesanan') }}">
+                                        <i class="fa-solid fa-box-open"></i>
+                                        <span>Kelola Pesanan</span>
+                                    </a>
+                                </li>
+                            @elseif ($levelAktif === 'desainer')
+                                <li>
+                                    <a class="dropdown-item" href="{{ route('desainer.portofolio') }}">
+                                        <i class="fa-solid fa-images"></i>
+                                        <span>Portofolio Saya</span>
+                                    </a>
+                                </li>
+                                <li>
+                                    <a class="dropdown-item" href="{{ route('desainer.tugas') }}">
+                                        <i class="fa-solid fa-list-check"></i>
+                                        <span>Tugas Saya</span>
+                                    </a>
+                                </li>
+                                <li>
+                                    <a class="dropdown-item" href="{{ route('desainer.revisi') }}">
+                                        <i class="fa-solid fa-rotate"></i>
+                                        <span>Revisi</span>
+                                    </a>
+                                </li>
+                                <li>
+                                    <a class="dropdown-item tautan-modul-lain" href="#hasil-final" data-fitur="Hasil Final (Panel Desainer)">
+                                        <i class="fa-solid fa-cloud-arrow-up"></i>
+                                        <span>Hasil Final</span>
+                                    </a>
+                                </li>
+                            @elseif ($levelAktif === 'pemilik')
+                                <li>
+                                    <a class="dropdown-item tautan-modul-lain" href="#dashboard-pemilik" data-fitur="Dashboard Ringkasan Bisnis (Panel Pemilik)">
+                                        <i class="fa-solid fa-chart-line"></i>
+                                        <span>Dashboard Bisnis</span>
+                                    </a>
+                                </li>
+                                <li>
+                                    <a class="dropdown-item tautan-modul-lain" href="#laporan-pesanan" data-fitur="Laporan Jumlah Pesanan">
+                                        <i class="fa-solid fa-file-lines"></i>
+                                        <span>Laporan Pesanan</span>
+                                    </a>
+                                </li>
+                                <li>
+                                    <a class="dropdown-item tautan-modul-lain" href="#laporan-keuangan" data-fitur="Laporan Keuangan & Laba Bersih">
+                                        <i class="fa-solid fa-wallet"></i>
+                                        <span>Laporan Keuangan</span>
+                                    </a>
+                                </li>
+                            @else
+                                <li>
+                                    <a class="dropdown-item tautan-modul-lain" href="#profil" data-fitur="Profil Saya">
+                                        <i class="fa-regular fa-user"></i>
+                                        <span>Profil Saya</span>
+                                    </a>
+                                </li>
+                                <li>
+                                    <a class="dropdown-item" href="{{ route('register.desainer') }}">
+                                        <i class="fa-solid fa-wand-magic-sparkles"></i>
+                                        <span>Jadi Desainer</span>
+                                    </a>
+                                </li>
+                                <li>
+                                    <a class="dropdown-item tautan-modul-lain" href="#pesanan-saya" data-fitur="Pesanan Saya">
+                                        <i class="fa-solid fa-box-open"></i>
+                                        <span>Pesanan Saya</span>
+                                    </a>
+                                </li>
+                                <li>
+                                    <a class="dropdown-item tautan-modul-lain" href="#komplain-saya" data-fitur="Komplain Saya">
+                                        <i class="fa-solid fa-circle-exclamation"></i>
+                                        <span>Komplain Saya</span>
+                                    </a>
+                                </li>
+                            @endif
                             <li><hr class="dropdown-divider"></li>
                             <li>
                                 <form action="{{ route('logout') }}" method="POST" class="m-0">

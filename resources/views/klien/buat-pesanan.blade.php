@@ -1,0 +1,351 @@
+@extends('layout.publik')
+
+@php
+    $judul = 'Buat Pesanan — Viz3D Studio';
+
+    // ===== Data Dummy Katalog Layanan, Paket, Desainer, & Pembayaran (UI-First) =====
+    $katalogOrder = [
+        'Desain Grafis' => [
+            'jenis'  => ['Poster Acara / Festival', 'Banner Promosi / Sosmed', 'Logo & Identitas Brand', 'Ilustrasi & Artwork Digital'],
+            'format' => ['PNG / JPG Resolusi Tinggi', 'PDF Siap Cetak + PNG', 'PSD / AI (Source File) + PNG'],
+            'paket'  => [
+                ['kode' => 'Basic',    'harga' => 75000,  'estimasi' => 2, 'revisi' => 1, 'ket' => '1 ukuran desain HD, 1x revisi, selesai 2 hari'],
+                ['kode' => 'Standard', 'harga' => 175000, 'estimasi' => 3, 'revisi' => 3, 'ket' => 'Desain utama + adaptasi ukuran, 3x revisi, PDF/PNG'],
+                ['kode' => 'Premium',  'harga' => 350000, 'estimasi' => 5, 'revisi' => 5, 'ket' => 'Paket lengkap + file sumber PSD/AI, 5x revisi'],
+            ],
+        ],
+        '3D Modelling' => [
+            'jenis'  => ['3D Interior & Arsitektur', '3D Produk & Kemasan (.GLB)', '3D Karakter & Maskot', '3D Booth / Eksterior Bangunan'],
+            'format' => ['PNG Render HD + .GLB Interaktif', '.BLEND / .OBJ + Tekstur PBR', 'Paket Lengkap (.BLEND, .GLB, Render 4K)'],
+            'paket'  => [
+                ['kode' => 'Basic',    'harga' => 150000, 'estimasi' => 3, 'revisi' => 1, 'ket' => '1 objek 3D sederhana, material dasar, 1x revisi'],
+                ['kode' => 'Standard', 'harga' => 350000, 'estimasi' => 4, 'revisi' => 3, 'ket' => 'Tekstur PBR lengkap + file WebGL .GLB, 3x revisi'],
+                ['kode' => 'Premium',  'harga' => 750000, 'estimasi' => 7, 'revisi' => 5, 'ket' => 'Adegan 3D kompleks + file .BLEND asli, 5x revisi'],
+            ],
+        ],
+    ];
+
+    $daftarDesainerOrder = [
+        ['id' => 1, 'nama' => 'Raka Pratama',   'spesialisasi' => ['Desain Grafis', '3D Modelling'], 'status' => 'Tersedia', 'beban' => '2/4'],
+        ['id' => 2, 'nama' => 'Nadia Putri',    'spesialisasi' => ['Desain Grafis'],                 'status' => 'Tersedia', 'beban' => '1/4'],
+        ['id' => 3, 'nama' => 'Bagas Prakoso',  'spesialisasi' => ['3D Modelling'],                  'status' => 'Tersedia', 'beban' => '0/4'],
+        ['id' => 4, 'nama' => 'Sinta Maharani', 'spesialisasi' => ['Desain Grafis'],                 'status' => 'Tersedia', 'beban' => '1/4'],
+        ['id' => 5, 'nama' => 'Citra Lestari',  'spesialisasi' => ['3D Modelling'],                  'status' => 'Tersedia', 'beban' => '1/4'],
+        ['id' => 6, 'nama' => 'Dimas Arya',     'spesialisasi' => ['Desain Grafis'],                 'status' => 'Penuh',    'beban' => '4/4'],
+    ];
+
+    $metodeBayar = [
+        'Transfer Bank' => ['BCA — 8270 1234 5678 (a.n. Viz3D Studio)', 'Mandiri — 1310 0098 7654 (a.n. Viz3D Studio)', 'BRI — 0029 0100 4321 (a.n. Viz3D Studio)', 'BNI — 0987 6543 21 (a.n. Viz3D Studio)'],
+        'E-Wallet'      => ['GoPay — 0812-3456-7890 (Viz3D Studio)', 'OVO — 0812-3456-7890 (Viz3D Studio)', 'DANA — 0812-3456-7890 (Viz3D Studio)', 'ShopeePay — 0812-3456-7890 (Viz3D Studio)'],
+        'QRIS'          => ['QRIS Instan Viz3D (Semua Bank & E-Wallet)'],
+    ];
+
+    $kategoriAwal = in_array(request()->query('kategori'), ['Desain Grafis', '3D Modelling'], true)
+        ? request()->query('kategori')
+        : 'Desain Grafis';
+@endphp
+
+@section('konten')
+<main class="od-wrap" id="halamanBuatPesanan"
+      data-katalog='@json($katalogOrder)'
+      data-desainer='@json($daftarDesainerOrder)'
+      data-metode='@json($metodeBayar)'
+      data-kategori-awal="{{ $kategoriAwal }}">
+
+    <div class="od-card">
+        {{-- Judul Kartu (Berubah menjadi "Pembayaran" di Langkah 5 sesuai Wireframe 4) --}}
+        <h1 class="od-judul" id="judulWizardPesanan">Buat Pesanan</h1>
+
+        {{-- Stepper 1 - 5 sesuai Wireframe 4 --}}
+        <ol class="od-stepper" id="stepperPesanan" aria-label="Tahapan Pemesanan">
+            <li class="od-step aktif" data-step-indikator="1">
+                <span class="od-no">1</span>
+                <span class="od-lbl">Layanan</span>
+            </li>
+            <li class="od-step" data-step-indikator="2">
+                <span class="od-no">2</span>
+                <span class="od-lbl">Brief</span>
+            </li>
+            <li class="od-step" data-step-indikator="3">
+                <span class="od-no">3</span>
+                <span class="od-lbl">Referensi</span>
+            </li>
+            <li class="od-step" data-step-indikator="4">
+                <span class="od-no">4</span>
+                <span class="od-lbl">Periksa</span>
+            </li>
+            <li class="od-step" data-step-indikator="5">
+                <span class="od-no">5</span>
+                <span class="od-lbl">Bayar</span>
+            </li>
+        </ol>
+
+        <form id="formWizardPesanan" action="#" method="POST" enctype="multipart/form-data" novalidate>
+            @csrf
+
+            {{-- ==================== LANGKAH 1: PILIH LAYANAN (S4-2-b) ==================== --}}
+            <fieldset class="od-pane aktif" data-pane="1">
+                <legend>Pilih Layanan</legend>
+
+                <div class="od-tile-dua">
+                    <label class="od-pilih">
+                        <input type="radio" name="kategori" value="Desain Grafis" @checked($kategoriAwal === 'Desain Grafis')>
+                        <span class="od-kotak od-tile">
+                            <i class="fa-solid fa-palette"></i>
+                            <span>
+                                <strong>Desain Grafis</strong>
+                                <small>Poster, Banner, Logo</small>
+                            </span>
+                        </span>
+                    </label>
+
+                    <label class="od-pilih">
+                        <input type="radio" name="kategori" value="3D Modelling" @checked($kategoriAwal === '3D Modelling')>
+                        <span class="od-kotak od-tile">
+                            <i class="fa-solid fa-cube"></i>
+                            <span>
+                                <strong>3D Modelling</strong>
+                                <small>Interior, Produk, .GLB</small>
+                            </span>
+                        </span>
+                    </label>
+                </div>
+
+                <div class="od-field">
+                    <label for="jenisPekerjaan">Jenis Pekerjaan</label>
+                    <select id="jenisPekerjaan" name="jenis_pekerjaan" required></select>
+                </div>
+
+                <div class="od-field">
+                    <span class="od-label">Pilih Layanan (Paket)</span>
+                    <div class="od-paket-grid" id="wadahPaketLayanan"></div>
+                </div>
+
+                <p class="od-galat" data-galat-step="1"></p>
+
+                <div class="od-nav">
+                    <button type="button" class="od-btn" data-lanjut>Lanjut</button>
+                </div>
+            </fieldset>
+
+            {{-- ==================== LANGKAH 2: BRIEF PROJEK & DESAINER (S4-2-b & S4-8-a) ==================== --}}
+            <fieldset class="od-pane" data-pane="2">
+                <legend>Brief Projek</legend>
+
+                <div class="od-field">
+                    <label for="namaProyek">Nama Proyek</label>
+                    <input type="text" id="namaProyek" name="nama_proyek" maxlength="100"
+                           placeholder="Contoh: Poster Festival Musik Senja / Render Interior Dapur" required>
+                </div>
+
+                <div class="od-field">
+                    <label for="deskripsiProyek">Deskripsi</label>
+                    <textarea id="deskripsiProyek" name="deskripsi" maxlength="600"
+                              placeholder="Jelaskan konsep, ukuran, gaya warna, teks yang dicantumkan, atau detail objek 3D..." required></textarea>
+                </div>
+
+                <div class="od-dua">
+                    <div class="od-field">
+                        <label for="tenggatProyek">Tenggat Yang Diinginkan</label>
+                        <input type="date" id="tenggatProyek" name="tenggat" min="{{ date('Y-m-d', strtotime('+1 day')) }}" required>
+                    </div>
+                    <div class="od-field">
+                        <label for="formatHasil">Format Hasil</label>
+                        <select id="formatHasil" name="format_hasil" required></select>
+                    </div>
+                </div>
+
+                {{-- Pilihan Desainer: Otomatis vs Pilih Sendiri (S4-8-a) --}}
+                <div class="od-field">
+                    <span class="od-label">Desainer</span>
+                    <div class="od-desainer">
+                        <div class="od-seg">
+                            <label class="od-pilih">
+                                <input type="radio" name="mode_desainer" value="Otomatis" checked>
+                                <span class="od-kotak">Otomatis</span>
+                            </label>
+                            <label class="od-pilih">
+                                <input type="radio" name="mode_desainer" value="Pilih Sendiri">
+                                <span class="od-kotak">Pilih Sendiri</span>
+                            </label>
+                        </div>
+                        <select id="pilihDesainer" name="nama_desainer" aria-label="Nama Desainer" disabled>
+                            <option value="">Dipilihkan otomatis oleh sistem</option>
+                        </select>
+                    </div>
+                    <p class="od-bantuan" id="infoDesainerOrder">
+                        Sistem akan menugaskan desainer terbaik yang tersedia sesuai spesialisasi dan beban kerja terendah.
+                    </p>
+                </div>
+
+                <p class="od-galat" data-galat-step="2"></p>
+
+                <div class="od-nav">
+                    <button type="button" class="od-btn-kembali" data-kembali>Kembali</button>
+                    <button type="button" class="od-btn" data-lanjut>Lanjut</button>
+                </div>
+            </fieldset>
+
+            {{-- ==================== LANGKAH 3: REFERENSI (S4-2-b) ==================== --}}
+            <fieldset class="od-pane" data-pane="3">
+                <legend>Referensi</legend>
+
+                <div class="od-field">
+                    <span class="od-label">File Referensi (Opsional)</span>
+                    <label class="od-drop" id="zonaFileReferensi">
+                        <i class="fa-solid fa-cloud-arrow-up"></i>
+                        <strong style="font-size:.9rem;">Klik atau seret file referensi ke sini</strong>
+                        <small>JPG, PNG, PDF, ZIP, atau .GLB (maks. 25 MB per file)</small>
+                        <input type="file" id="inputFileReferensi" name="file_referensi[]" multiple
+                               accept="image/*,.pdf,.zip,.rar,.glb" class="od-sr">
+                    </label>
+                    <ul class="od-berkas" id="daftarFileReferensi"></ul>
+                </div>
+
+                <div class="od-field">
+                    <label for="linkReferensi">Link Referensi (Opsional)</label>
+                    <input type="url" id="linkReferensi" name="link_referensi"
+                           placeholder="https://drive.google.com/... atau tautan Pinterest / Figma">
+                </div>
+
+                <p class="od-galat" data-galat-step="3"></p>
+
+                <div class="od-nav">
+                    <button type="button" class="od-btn-kembali" data-kembali>Kembali</button>
+                    <button type="button" class="od-btn" data-lanjut>Lanjut</button>
+                </div>
+            </fieldset>
+
+            {{-- ==================== LANGKAH 4: PERIKSA LAGI PESANAN MU (S4-2-b) ==================== --}}
+            <fieldset class="od-pane" data-pane="4">
+                <legend>Periksa Lagi Pesanan mu</legend>
+
+                <dl class="od-ringkas">
+                    <dt>Layanan</dt>
+                    <dd id="ringkasLayanan">-</dd>
+
+                    <dt>Nama Proyek</dt>
+                    <dd id="ringkasNama">-</dd>
+
+                    <dt>Jenis Layanan</dt>
+                    <dd id="ringkasJenis">-</dd>
+
+                    <dt>Deadline</dt>
+                    <dd id="ringkasDeadline">-</dd>
+
+                    <dt>File Referensi</dt>
+                    <dd id="ringkasFile">Tidak ada file diunggah</dd>
+
+                    <dt>Link Referensi</dt>
+                    <dd id="ringkasLink">-</dd>
+
+                    <dt>Format Hasil Akhir</dt>
+                    <dd id="ringkasFormat">-</dd>
+
+                    <dt>Nama Desainer</dt>
+                    <dd id="ringkasDesainer">Otomatis (Dipilihkan Sistem)</dd>
+                </dl>
+
+                <div class="od-total">
+                    <span>Estimasi Total Bayar</span>
+                    <strong id="ringkasTotal">Rp 0</strong>
+                </div>
+
+                <div class="od-nav">
+                    <button type="button" class="od-btn-kembali" data-kembali>Kembali</button>
+                    <button type="button" class="od-btn" data-lanjut>Lanjut</button>
+                </div>
+            </fieldset>
+
+            {{-- ==================== LANGKAH 5: PEMBAYARAN (S4-2-d) ==================== --}}
+            <fieldset class="od-pane" data-pane="5">
+                <legend>Metode Pembayaran</legend>
+
+                <div class="od-metode">
+                    <label class="od-pilih">
+                        <input type="radio" name="metode_bayar" value="Transfer Bank" checked>
+                        <span class="od-kotak">
+                            <i class="fa-solid fa-building-columns"></i>
+                            <strong>Transfer Bank</strong>
+                        </span>
+                    </label>
+
+                    <label class="od-pilih">
+                        <input type="radio" name="metode_bayar" value="E-Wallet">
+                        <span class="od-kotak">
+                            <i class="fa-solid fa-wallet"></i>
+                            <strong>E-Wallet</strong>
+                        </span>
+                    </label>
+
+                    <label class="od-pilih">
+                        <input type="radio" name="metode_bayar" value="QRIS">
+                        <span class="od-kotak">
+                            <i class="fa-solid fa-qrcode"></i>
+                            <strong>QRIS</strong>
+                        </span>
+                    </label>
+                </div>
+
+                <div class="od-field" id="grupPilihPenyedia">
+                    <label for="pilihPenyediaBayar">Pilih (Bank atau E-Wallet)</label>
+                    <select id="pilihPenyediaBayar" name="penyedia_bayar" required></select>
+                </div>
+
+                <div class="od-qris-box" id="kotakQrisBayar" hidden>
+                    <div class="od-qris-qr"><i class="fa-solid fa-qrcode"></i></div>
+                    <div>
+                        <strong class="d-block" style="font-size:.92rem;">QRIS Viz3D Studio</strong>
+                        <small class="text-secondary">Pindai melalui aplikasi mobile banking atau e-wallet, lalu tekan "Bayar dan Pesan" untuk verifikasi otomatis.</small>
+                    </div>
+                </div>
+
+                <div class="od-total">
+                    <span>Total Bayar</span>
+                    <strong id="totalBayarFinal">Rp 0</strong>
+                </div>
+
+                <p class="od-galat mt-2" data-galat-step="5"></p>
+
+                <div class="od-nav">
+                    <button type="button" class="od-btn-kembali" data-kembali>Kembali</button>
+                    <button type="submit" class="od-btn" id="btnBayarPesan">Bayar dan Pesan</button>
+                </div>
+            </fieldset>
+        </form>
+    </div>
+
+    {{-- ==================== POPUP PEMBAYARAN BERHASIL (Wireframe 4 Kanan Bawah) ==================== --}}
+    <dialog class="dlg-publik" id="modalBayarBerhasil" style="width:min(420px,calc(100vw - 2rem));" aria-labelledby="judulBayarBerhasil">
+        <div class="dlg-publik__head" style="border-bottom:0;padding-bottom:0;">
+            <span></span>
+            <button type="button" class="nav-ikon-btn" id="btnTutupSuksesX" aria-label="Tutup">
+                <i class="fa-solid fa-xmark"></i>
+            </button>
+        </div>
+        <div class="dlg-publik__body text-center" style="padding-top:.25rem;">
+            <div style="width:54px;height:54px;margin:0 auto .85rem;border-radius:50%;background:#f0fdf4;border:2px solid #bbf7d0;color:#16a34a;display:grid;place-items:center;font-size:1.4rem;">
+                <i class="fa-solid fa-check"></i>
+            </div>
+            <h3 id="judulBayarBerhasil" style="font-size:1.2rem;font-weight:700;margin-bottom:.35rem;">Pembayaran Berhasil</h3>
+            <p class="text-secondary small mb-3">berikut merupakan No. Pesanan anda:</p>
+
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:.5rem;padding:.65rem .9rem;background:#f9fafb;border:1px solid #e5e7eb;border-radius:10px;margin-bottom:.6rem;">
+                <strong id="nomorPesananHasil" style="font-size:1.05rem;letter-spacing:.03em;color:#111827;">VIZ-20261130-001</strong>
+                <button type="button" class="btn-batal" id="btnSalinNoPesanan" style="min-height:32px;padding:0 .75rem;font-size:.8rem;">
+                    <i class="fa-regular fa-copy"></i> Salin
+                </button>
+            </div>
+            <small class="text-secondary d-block">Simpan nomor ini untuk melacak progres pesanan Anda secara real-time.</small>
+        </div>
+        <div class="dlg-publik__foot" style="justify-content:flex-start;">
+            <a href="{{ route('publik.beranda') }}" class="btn-batal" style="min-height:36px;">Keluar</a>
+        </div>
+    </dialog>
+
+</main>
+@endsection
+
+@push('skrip')
+    <script src="{{ asset('assets/js/klien-pesanan.js') }}"></script>
+@endpush

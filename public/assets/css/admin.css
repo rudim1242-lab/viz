@@ -820,3 +820,535 @@ main .btn, main .form-control, main .form-select { border-radius: 5px; }
   filter: brightness(.92);
   color: #fff;
 }
+
+/* ==========================================================================
+   Tema Simple, Elegan, & Modern (Selaras dengan Viz3D Assistant)
+   Berlaku konsisten untuk seluruh halaman Panel Admin & Panel Desainer.
+   ========================================================================== */
+.ad-page {
+  --garis: #e5e7eb;
+  --abu: #6b7280;
+  --r: 12px;
+  color: #111827;
+}
+.ad-top {
+  background: #ffffff;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  border-bottom: 1px solid #e5e7eb;
+  padding: .65rem clamp(1rem, 2.5vw, 2rem);
+}
+.ad-top-judul {
+  font-size: .95rem;
+  font-weight: 600;
+  color: #374151;
+}
+.ad-av {
+  background: #111827;
+  color: #fff;
+  font-weight: 700;
+}
+.ad-layout {
+  max-width: 1380px;
+  width: 100%;
+  margin: 0 auto;
+  gap: 1.5rem;
+  padding: 1.5rem clamp(1rem, 2.5vw, 2rem) 2.5rem;
+}
+.ad-nav {
+  width: 235px;
+  padding: .75rem;
+  background: #ffffff;
+  border: 1px solid #e5e7eb;
+  border-radius: 12px;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, .04);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+.ad-nav-judul {
+  color: #9ca3af;
+  font-size: .72rem;
+  letter-spacing: .06em;
+  margin: .25rem .65rem .6rem;
+}
+.ad-nav a {
+  padding: .55rem .75rem;
+  border-radius: 8px;
+  font-size: .92rem;
+  color: #374151;
+  font-weight: 500;
+}
+.ad-nav a i {
+  color: #9ca3af;
+  font-size: .9rem;
+}
+.ad-nav a:hover {
+  background: #f3f4f6;
+  color: #111827;
+}
+.ad-nav a[aria-current="page"] {
+  background: #111827;
+  color: #ffffff;
+  font-weight: 600;
+}
+.ad-nav a[aria-current="page"] i {
+  color: var(--or);
+}
+.ad-judul-halaman {
+  margin-bottom: 1.25rem;
+}
+.ad-judul-halaman h1 {
+  font-size: clamp(1.35rem, 2.2vw, 1.7rem);
+  font-weight: 700;
+  letter-spacing: -.02em;
+  color: #111827;
+}
+.ad-judul-halaman p {
+  font-size: .92rem;
+  color: #6b7280;
+}
+.ad-kartu {
+  background: #ffffff;
+  border: 1px solid #e5e7eb;
+  border-radius: 12px;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, .04);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+.ad-status {
+  padding: 1.15rem 1.35rem;
+}
+.ad-status-ikon {
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
+  background: #f3f4f6;
+  color: #111827;
+  border: 1px solid #e5e7eb;
+}
+.ad-status-ikon i {
+  color: var(--or);
+}
+.ad-btn {
+  min-height: 38px;
+  padding: 0 1rem;
+  border-radius: 8px;
+  font-size: .88rem;
+  font-weight: 600;
+  border-width: 1px;
+  box-shadow: none;
+}
+.ad-btn:hover:not(:disabled) {
+  transform: none;
+}
+.ad-btn.utama {
+  background: #111827;
+  color: #ffffff;
+  border-color: #111827;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, .08);
+}
+.ad-btn.utama:hover:not(:disabled) {
+  background: var(--or);
+  border-color: var(--or);
+  color: #111827;
+  filter: none;
+}
+.ad-btn.garis {
+  background: #ffffff;
+  border-color: #d1d5db;
+  color: #374151;
+}
+.ad-btn.garis:hover:not(:disabled) {
+  background: #f3f4f6;
+  border-color: #9ca3af;
+  color: #111827;
+}
+.ad-btn.kecil {
+  min-height: 32px;
+  padding: 0 .75rem;
+  font-size: .82rem;
+}
+.ad-toolbar {
+  padding: .9rem 1.15rem;
+  background: #fafafa;
+  border-bottom: 1px solid #e5e7eb;
+}
+.ad-cari input,
+.ad-saring {
+  height: 38px;
+  border: 1px solid #d1d5db;
+  border-radius: 8px;
+  background: #ffffff;
+  font-size: .88rem;
+}
+.ad-cari input:focus,
+.ad-saring:focus {
+  border-color: var(--or);
+  box-shadow: 0 0 0 3px rgba(255, 145, 0, .14);
+}
+.ad-tabel th {
+  background: #fafafa;
+  color: #6b7280;
+  font-size: .74rem;
+  letter-spacing: .04em;
+  padding: .75rem 1.15rem;
+}
+.ad-tabel td {
+  padding: .9rem 1.15rem;
+  border-top: 1px solid #f3f4f6;
+  font-size: .9rem;
+}
+.ad-tabel tbody tr:hover {
+  background: #f9fafb;
+}
+.ad-lencana {
+  font-size: .74rem;
+  padding: .2rem .65rem;
+  border: 1px solid transparent;
+}
+.ad-lencana.grafis {
+  background: #ecfeff;
+  color: #0e7490;
+  border-color: #cffafe;
+}
+.ad-lencana.d3 {
+  background: #fff7ed;
+  color: #c2410c;
+  border-color: #ffedd5;
+}
+.ad-galeri {
+  gap: 1.1rem;
+  padding: 1.15rem;
+}
+.ad-karya {
+  border: 1px solid #e5e7eb;
+  border-radius: 10px;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, .03);
+}
+.ad-karya:hover {
+  transform: translateY(-2px);
+  border-color: #d1d5db;
+  box-shadow: 0 10px 24px -16px rgba(15, 23, 42, .18);
+}
+.ad-kotak-gambar {
+  background-color: #f3f4f6;
+  background-image: none;
+}
+.ad-dlg {
+  border: 1px solid #e5e7eb;
+  border-radius: 12px;
+  box-shadow: 0 24px 50px -20px rgba(15, 23, 42, .35);
+}
+.ad-dlg-kepala {
+  padding: 1rem 1.25rem;
+  border-bottom: 1px solid #e5e7eb;
+}
+.ad-dlg-kepala h2 {
+  font-size: 1.1rem;
+  font-weight: 700;
+}
+.ad-dlg-kaki {
+  background: #fafafa;
+  border-top: 1px solid #e5e7eb;
+}
+.ad-field input[type="text"],
+.ad-field input[type="number"],
+.ad-field textarea,
+.ad-field select {
+  height: 42px;
+  border: 1px solid #d1d5db;
+  border-radius: 8px;
+  background: #ffffff;
+  font-size: .92rem;
+}
+.ad-field textarea {
+  height: 96px;
+}
+.ad-field input:focus,
+.ad-field textarea:focus,
+.ad-field select:focus {
+  border-color: var(--or);
+  box-shadow: 0 0 0 3px rgba(255, 145, 0, .14);
+}
+.ad-kotak {
+  border: 1px solid #d1d5db;
+  border-radius: 8px;
+  background: #fafafa;
+  font-size: .9rem;
+}
+.ad-pilih input:checked + .ad-kotak {
+  border-color: var(--or);
+  background: #fff7ed;
+  box-shadow: none;
+}
+.ad-field > label.ad-unggah {
+  border: 1.5px dashed #d1d5db;
+  border-radius: 10px;
+  background: #fafafa;
+}
+.ad-field > label.ad-unggah:hover {
+  border-color: var(--or);
+  background: #fffaf3;
+}
+
+/* 5 Kartu Ringkasan Status & Linimasa Detail Pesanan (Modul #5 — Simple, Elegan, Modern) */
+.ad-stat-grid.lima {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: .75rem;
+  margin-bottom: 1.15rem;
+}
+.ad-stat {
+  background: #ffffff;
+  border: 1px solid #e5e7eb;
+  border-radius: 10px;
+  padding: .85rem 1rem;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, .03);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  transition: border-color .18s ease, box-shadow .18s ease, background .18s ease;
+}
+.ad-stat:hover {
+  transform: none;
+  border-color: #9ca3af;
+  box-shadow: 0 6px 16px -12px rgba(15, 23, 42, .16);
+}
+.ad-stat[aria-pressed="true"] {
+  border-color: #111827;
+  background: #fafafa;
+  box-shadow: 0 0 0 1px #111827;
+}
+.ad-stat .ik {
+  width: 36px;
+  height: 36px;
+  border-radius: 8px;
+  background: #f3f4f6;
+  color: #374151;
+  font-size: .9rem;
+}
+.ad-stat .ik.cy { background: #ecfeff; color: #0e7490; }
+.ad-stat .ik.or { background: #fff7ed; color: #c2410c; }
+.ad-stat .ik.hi { background: #fef2f2; color: #dc2626; }
+.ad-stat strong {
+  font-size: 1.35rem;
+  font-weight: 700;
+  color: #111827;
+}
+.ad-stat .lbl {
+  font-size: .78rem;
+  color: #6b7280;
+  line-height: 1.25;
+}
+.ad-tabel tr.lewat {
+  background: #fffbeb;
+}
+.ad-tabel tr.lewat td:first-child {
+  box-shadow: inset 3px 0 0 #d97706;
+}
+.ad-badge-telat {
+  display: inline-flex;
+  align-items: center;
+  gap: .25rem;
+  margin-top: .2rem;
+  padding: .1rem .5rem;
+  border-radius: 999px;
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  color: #dc2626;
+  font-size: .7rem;
+  font-weight: 600;
+}
+.ad-riwayat-box {
+  padding: .9rem 1rem;
+  background: #fafafa;
+  border: 1px solid #e5e7eb;
+  border-radius: 10px;
+  max-height: 195px;
+  overflow-y: auto;
+}
+.ad-detail-baris {
+  display: grid;
+  grid-template-columns: 120px 1fr;
+  gap: .5rem .85rem;
+  align-items: center;
+  margin-bottom: .65rem;
+  font-size: .9rem;
+}
+.ad-detail-baris .lbl {
+  color: #6b7280;
+  font-size: .84rem;
+  font-weight: 500;
+}
+.ad-detail-val {
+  padding: .45rem .75rem;
+  background: #f9fafb;
+  border: 1px solid #e5e7eb;
+  border-radius: 8px;
+  color: #111827;
+  font-weight: 500;
+  font-size: .88rem;
+}
+@media (max-width: 1100px) {
+  .ad-stat-grid.lima {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (max-width: 640px) {
+  .ad-stat-grid.lima {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .ad-detail-baris {
+    grid-template-columns: 1fr;
+    gap: .25rem;
+  }
+}
+
+/* ---------- Modul #8: Revisi Dari Klien (Notifikasi Pojok Kanan Atas & Modal Revisi) ---------- */
+.ad-notif-stack {
+  position: fixed;
+  top: 76px;
+  right: 1.25rem;
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  gap: .65rem;
+  width: min(360px, calc(100vw - 2rem));
+  pointer-events: none;
+}
+.ad-notif-float {
+  pointer-events: auto;
+  display: flex;
+  align-items: flex-start;
+  gap: .75rem;
+  padding: .85rem .95rem;
+  background: #ffffff;
+  border: 1px solid #e5e7eb;
+  border-left: 4px solid #00B7CD;
+  border-radius: 12px;
+  box-shadow: 0 12px 28px -12px rgba(15, 23, 42, .18);
+  transition: opacity .18s ease, transform .18s ease;
+}
+.ad-notif-float.peringatan {
+  border-left-color: #d97706;
+}
+.ad-notif-ik {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+  background: #f0fdfa;
+  color: #0e7490;
+  font-size: .95rem;
+  flex-shrink: 0;
+}
+.ad-notif-float.peringatan .ad-notif-ik {
+  background: #fffbeb;
+  color: #d97706;
+}
+.ad-notif-teks {
+  flex: 1;
+  min-width: 0;
+}
+.ad-notif-teks strong {
+  display: block;
+  font-size: .78rem;
+  font-weight: 700;
+  letter-spacing: .03em;
+  color: #111827;
+  margin-bottom: .15rem;
+}
+.ad-notif-teks p {
+  margin: 0;
+  font-size: .82rem;
+  line-height: 1.4;
+  color: #4b5563;
+}
+.ad-notif-x {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: #9ca3af;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background .15s, color .15s;
+}
+.ad-notif-x:hover {
+  background: #f3f4f6;
+  color: #111827;
+}
+
+.ad-rev-meta {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .65rem 1rem;
+  padding: .85rem 1rem;
+  margin-bottom: 1rem;
+  background: #f9fafb;
+  border: 1px solid #e5e7eb;
+  border-radius: 10px;
+}
+.ad-rev-meta .lbl {
+  display: block;
+  font-size: .75rem;
+  font-weight: 500;
+  color: #6b7280;
+  margin-bottom: .1rem;
+}
+.ad-rev-meta strong {
+  display: block;
+  font-size: .88rem;
+  font-weight: 600;
+  color: #111827;
+}
+.ad-rev-note {
+  padding: .85rem 1rem;
+  background: #f9fafb;
+  border: 1px solid #e5e7eb;
+  border-radius: 10px;
+  font-size: .9rem;
+  line-height: 1.55;
+  color: #1f2937;
+}
+.ad-rev-file {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .75rem;
+  padding: .6rem .85rem;
+  background: #fafafa;
+  border: 1px solid #e5e7eb;
+  border-radius: 10px;
+}
+.ad-rev-file .nama {
+  display: inline-flex;
+  align-items: center;
+  gap: .5rem;
+  font-size: .88rem;
+  font-weight: 500;
+  color: #111827;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ad-rev-file .nama i {
+  color: #6b7280;
+}
+@media (max-width: 575.98px) {
+  .ad-rev-meta {
+    grid-template-columns: 1fr;
+  }
+}
+.ad-aksi {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .5rem;
+}
+.ad-aksi .ad-btn {
+  white-space: nowrap;
+}

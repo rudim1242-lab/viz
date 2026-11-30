@@ -57,13 +57,15 @@
                     </a>
                 </li>
                 <li>
-                    <a href="#" class="menu-segera">
+                    <a href="{{ route('desainer.tugas') }}"
+                       @if(Request::routeIs('desainer.tugas', 'desainer.tugas.detail')) aria-current="page" @endif>
                         <i class="fa-solid fa-list-check"></i>
                         <span>Tugas</span>
                     </a>
                 </li>
                 <li>
-                    <a href="#" class="menu-segera">
+                    <a href="{{ route('desainer.revisi') }}"
+                       @if(Request::routeIs('desainer.revisi')) aria-current="page" @endif>
                         <i class="fa-solid fa-rotate"></i>
                         <span>Revisi</span>
                     </a>

@@ -46,11 +46,12 @@ body { background: var(--krem); color: #111; overflow-x: hidden; -webkit-font-sm
 h1, h2 { font-weight: 800; line-height: 1.1; }
 :focus-visible { outline: 3px solid var(--cyan); outline-offset: 3px; }
 
-/* LATAR GRADASI (sama dengan login dan registrasi) */
+/* LATAR GRADASI — Halus, bersih, dan modern selaras dengan tampilan Assistant */
 body.bg-gradasi {
   isolation: isolate;
   min-height: 100dvh;
-  background: linear-gradient(180deg, #fdf6ee 0%, #fff 100%) fixed;
+  background: #f6f7f9;
+  color: #111827;
 }
 body.bg-gradasi::before,
 body.bg-gradasi::after {
@@ -59,23 +60,21 @@ body.bg-gradasi::after {
   z-index: -1;
   border-radius: 50%;
   pointer-events: none;
-  will-change: transform;
-  animation: gradasi-hanyut 14s ease-in-out infinite alternate;
+  animation: none;
 }
-body.bg-gradasi::before {               /* cahaya oranye di bawah layar */
-  width: 90vw; height: 45vh;
-  left: 5vw; bottom: -30vh;
-  background: #FF9100;
-  filter: blur(90px);
-  opacity: .5;
+body.bg-gradasi::before {
+  width: 60vw; height: 40vh;
+  right: -12vw; bottom: -22vh;
+  background: rgba(255, 145, 0, .16);
+  filter: blur(110px);
+  opacity: .65;
 }
-body.bg-gradasi::after {                /* semburat cyan di kiri atas */
-  width: 60vw; height: 60vh;
-  left: -22vw; top: -26vh;
-  background: #00B7CD;
-  filter: blur(90px);
-  opacity: .4;
-  animation-direction: alternate-reverse;
+body.bg-gradasi::after {
+  width: 50vw; height: 45vh;
+  left: -18vw; top: -22vh;
+  background: rgba(0, 183, 205, .14);
+  filter: blur(110px);
+  opacity: .55;
 }
 @keyframes gradasi-hanyut { to { transform: translate(5vw, -4vh) scale(1.08); } }
 
@@ -178,16 +177,16 @@ body.bg-gradasi::after {                /* semburat cyan di kiri atas */
 /* Kontrol Form & Tombol Dasar */
 .btn-utama, .btn-aksen, .btn-batal, .btn-outline {
   display: inline-flex; align-items: center; justify-content: center; gap: .5rem;
-  min-height: 42px; padding: 0 1.1rem; border: 1.5px solid transparent; border-radius: 10px;
-  font: inherit; font-size: .95rem; font-weight: 600; text-decoration: none; cursor: pointer;
-  transition: transform .2s, filter .2s, background .2s, border-color .2s;
+  min-height: 40px; padding: 0 1.15rem; border: 1px solid transparent; border-radius: 8px;
+  font: inherit; font-size: .92rem; font-weight: 600; text-decoration: none; cursor: pointer;
+  transition: background .18s ease, border-color .18s ease, color .18s ease, box-shadow .18s ease;
 }
-.btn-utama { background: var(--or); color: #000; box-shadow: 0 10px 20px -10px rgba(255, 145, 0, .9); }
-.btn-utama:hover { filter: brightness(.96); transform: translateY(-1px); color: #000; }
+.btn-utama { background: #111827; color: #fff; box-shadow: 0 1px 2px rgba(15, 23, 42, .08); }
+.btn-utama:hover { background: var(--oranye); color: #111827; }
 .btn-aksen { background: var(--cy); color: #fff; }
-.btn-aksen:hover { filter: brightness(.96); transform: translateY(-1px); color: #fff; }
-.btn-batal, .btn-outline { background: #fff; border-color: #cfcfd6; color: #000; }
-.btn-batal:hover, .btn-outline:hover { border-color: #000; color: #000; }
+.btn-aksen:hover { filter: brightness(.95); color: #fff; }
+.btn-batal, .btn-outline { background: #fff; border-color: #d1d5db; color: #111827; }
+.btn-batal:hover, .btn-outline:hover { background: #f3f4f6; border-color: #9ca3af; color: #111827; }
 
 .badge-status {
   display: inline-flex; align-items: center; gap: .35rem;
@@ -216,4 +215,184 @@ body.bg-gradasi::after {                /* semburat cyan di kiri atas */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
   @view-transition { navigation: none; }
+}
+
+/* ==========================================================================
+   Notifikasi & Alert Global (SweetAlert2) — Simple, Elegan, & Modern
+   Menggantikan warna blok mencolok menjadi kartu putih bersih dengan aksen halus.
+   ========================================================================== */
+.swal2-container {
+  font-family: 'Outfit', sans-serif !important;
+}
+
+/* Modal Alert & Konfirmasi */
+.swal2-popup:not(.swal2-toast) {
+  background: #ffffff !important;
+  color: #111827 !important;
+  border: 1px solid #e5e7eb !important;
+  border-radius: 14px !important;
+  padding: 1.5rem 1.5rem 1.25rem !important;
+  width: min(420px, calc(100vw - 2rem)) !important;
+  box-shadow: 0 20px 45px -16px rgba(15, 23, 42, .22), 0 4px 14px -4px rgba(15, 23, 42, .08) !important;
+}
+.swal2-popup:not(.swal2-toast) .swal2-title {
+  color: #111827 !important;
+  font-size: 1.12rem !important;
+  font-weight: 700 !important;
+  padding: .25rem 0 0 !important;
+  line-height: 1.35 !important;
+}
+.swal2-popup:not(.swal2-toast) .swal2-html-container {
+  color: #6b7280 !important;
+  font-size: .9rem !important;
+  line-height: 1.5 !important;
+  margin: .45rem 0 0 !important;
+}
+.swal2-popup:not(.swal2-toast) .swal2-icon {
+  font-size: 11px !important;
+  margin: .25rem auto .75rem !important;
+  border-width: 2px !important;
+}
+.swal2-popup:not(.swal2-toast) .swal2-icon.swal2-success {
+  border-color: #bbf7d0 !important;
+  color: #16a34a !important;
+}
+.swal2-popup:not(.swal2-toast) .swal2-icon.swal2-success [class^="swal2-success-line"] {
+  background-color: #16a34a !important;
+}
+.swal2-popup:not(.swal2-toast) .swal2-icon.swal2-success .swal2-success-ring {
+  border-color: rgba(22, 163, 74, .22) !important;
+}
+.swal2-popup:not(.swal2-toast) .swal2-icon.swal2-success [class^="swal2-success-circular-line"],
+.swal2-popup:not(.swal2-toast) .swal2-icon.swal2-success .swal2-success-fix {
+  background-color: #ffffff !important;
+}
+.swal2-popup:not(.swal2-toast) .swal2-icon.swal2-warning {
+  border-color: #fde68a !important;
+  background: #fffbeb !important;
+  color: #d97706 !important;
+}
+.swal2-popup:not(.swal2-toast) .swal2-icon.swal2-info {
+  border-color: #bae6fd !important;
+  background: #f0f9ff !important;
+  color: #0284c7 !important;
+}
+.swal2-popup:not(.swal2-toast) .swal2-icon.swal2-error,
+.swal2-popup:not(.swal2-toast) .swal2-icon.swal2-question {
+  border-color: #fecaca !important;
+  background: #fef2f2 !important;
+  color: #dc2626 !important;
+}
+.swal2-popup:not(.swal2-toast) .swal2-icon .swal2-icon-content {
+  font-size: 2.2em !important;
+}
+.swal2-popup:not(.swal2-toast) .swal2-actions {
+  gap: .5rem !important;
+  margin: 1.25rem 0 0 !important;
+}
+.swal2-popup:not(.swal2-toast) .swal2-styled,
+.swal2-popup:not(.swal2-toast) .swal2-actions button {
+  min-height: 38px !important;
+  padding: .45rem 1.1rem !important;
+  border-radius: 8px !important;
+  font-family: 'Outfit', sans-serif !important;
+  font-size: .88rem !important;
+  font-weight: 600 !important;
+  box-shadow: none !important;
+}
+.swal2-popup:not(.swal2-toast) .swal2-confirm:not(.bahaya) {
+  background: #111827 !important;
+  color: #ffffff !important;
+  border: 1px solid #111827 !important;
+}
+.swal2-popup:not(.swal2-toast) .swal2-confirm:not(.bahaya):hover {
+  background: var(--oranye) !important;
+  border-color: var(--oranye) !important;
+  color: #111827 !important;
+}
+.swal2-popup:not(.swal2-toast) .swal2-confirm.bahaya {
+  background: #dc2626 !important;
+  color: #ffffff !important;
+  border: 1px solid #dc2626 !important;
+}
+.swal2-popup:not(.swal2-toast) .swal2-confirm.bahaya:hover {
+  background: #b91c1c !important;
+  border-color: #b91c1c !important;
+}
+.swal2-popup:not(.swal2-toast) .swal2-cancel {
+  background: #ffffff !important;
+  color: #374151 !important;
+  border: 1px solid #d1d5db !important;
+}
+.swal2-popup:not(.swal2-toast) .swal2-cancel:hover {
+  background: #f3f4f6 !important;
+  color: #111827 !important;
+}
+.swal2-close {
+  color: #9ca3af !important;
+  font-size: 1.35rem !important;
+}
+.swal2-close:hover {
+  color: #111827 !important;
+}
+
+/* Toast Notifikasi di Pojok Layar */
+.swal2-popup.swal2-toast {
+  background: #ffffff !important;
+  color: #111827 !important;
+  border: 1px solid #e5e7eb !important;
+  border-left: 3.5px solid #111827 !important;
+  border-radius: 10px !important;
+  padding: .7rem .95rem !important;
+  box-shadow: 0 12px 28px -10px rgba(15, 23, 42, .16), 0 2px 6px rgba(15, 23, 42, .05) !important;
+  align-items: center !important;
+}
+.swal2-popup.swal2-toast:has(.swal2-success) {
+  border-left-color: #16a34a !important;
+}
+.swal2-popup.swal2-toast:has(.swal2-warning) {
+  border-left-color: #d97706 !important;
+}
+.swal2-popup.swal2-toast:has(.swal2-info) {
+  border-left-color: #0284c7 !important;
+}
+.swal2-popup.swal2-toast:has(.swal2-error) {
+  border-left-color: #dc2626 !important;
+}
+.swal2-popup.swal2-toast .swal2-title {
+  color: #111827 !important;
+  font-size: .88rem !important;
+  font-weight: 600 !important;
+  margin: 0 .4rem !important;
+}
+.swal2-popup.swal2-toast .swal2-html-container {
+  color: #6b7280 !important;
+  font-size: .8rem !important;
+  margin: .15rem .4rem 0 !important;
+}
+.swal2-popup.swal2-toast .swal2-icon.swal2-success {
+  border-color: #16a34a !important;
+  color: #16a34a !important;
+}
+.swal2-popup.swal2-toast .swal2-icon.swal2-success [class^="swal2-success-line"] {
+  background-color: #16a34a !important;
+}
+.swal2-popup.swal2-toast .swal2-icon.swal2-success .swal2-success-ring {
+  border-color: rgba(22, 163, 74, .25) !important;
+}
+.swal2-popup.swal2-toast .swal2-icon.swal2-info {
+  border-color: #0284c7 !important;
+  color: #0284c7 !important;
+}
+.swal2-popup.swal2-toast .swal2-icon.swal2-warning {
+  border-color: #d97706 !important;
+  color: #d97706 !important;
+}
+.swal2-popup.swal2-toast .swal2-icon.swal2-error {
+  border-color: #dc2626 !important;
+  color: #dc2626 !important;
+}
+.swal2-timer-progress-bar {
+  background: rgba(17, 24, 39, .15) !important;
+  height: 2px !important;
 }

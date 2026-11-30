@@ -9,6 +9,87 @@
 (function () {
     'use strict';
 
+    /* ---------------- 0. Efek Ketik Halus pada Hero Beranda ---------------- */
+    const heroKetikEl = document.getElementById('heroTeksKetik');
+    const kurangiGerak = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (heroKetikEl && !kurangiGerak) {
+        const daftarFrasa = [
+            [
+                { teks: 'Desain Grafis', warna: '#00B7CD' },
+                { teks: ' & ', warna: '' },
+                { teks: '3D', kelas: 'oranye' },
+                { teks: ' Impianmu', warna: '' }
+            ],
+            [
+                { teks: 'Desain Grafis', warna: '#00B7CD' },
+                { teks: ' Poster & Banner Profesional', warna: '' }
+            ],
+            [
+                { teks: 'Model ', warna: '' },
+                { teks: '3D', kelas: 'oranye' },
+                { teks: ' Interaktif & Realistis', warna: '' }
+            ]
+        ];
+
+        let idxFrasa = 0;
+        let panjang = 0;
+        let menghapus = false;
+
+        function totalPanjang(segmen) {
+            return segmen.reduce((sum, s) => sum + s.teks.length, 0);
+        }
+
+        function renderSegmen(segmen, batas) {
+            let sisa = batas;
+            let html = '';
+            for (const s of segmen) {
+                if (sisa <= 0) break;
+                const potong = s.teks.slice(0, sisa);
+                sisa -= potong.length;
+                if (s.warna) {
+                    html += `<span style="color:${s.warna};">${potong}</span>`;
+                } else if (s.kelas) {
+                    html += `<span class="${s.kelas}">${potong}</span>`;
+                } else {
+                    html += potong;
+                }
+            }
+            heroKetikEl.innerHTML = html;
+        }
+
+        function jalankanKetik() {
+            const segmen = daftarFrasa[idxFrasa];
+            const maks = totalPanjang(segmen);
+
+            if (!menghapus) {
+                panjang++;
+                renderSegmen(segmen, panjang);
+                if (panjang >= maks) {
+                    menghapus = true;
+                    setTimeout(jalankanKetik, 4500);
+                    return;
+                }
+                setTimeout(jalankanKetik, 115);
+            } else {
+                panjang--;
+                renderSegmen(segmen, panjang);
+                if (panjang <= 0) {
+                    menghapus = false;
+                    idxFrasa = (idxFrasa + 1) % daftarFrasa.length;
+                    setTimeout(jalankanKetik, 650);
+                    return;
+                }
+                setTimeout(jalankanKetik, 65);
+            }
+        }
+
+        panjang = totalPanjang(daftarFrasa[0]);
+        setTimeout(() => {
+            menghapus = true;
+            jalankanKetik();
+        }, 4200);
+    }
+
     /* ---------------- 1. Modal Native (<dialog class="dlg-publik">) ---------------- */
     function bukaDialog(dlg) {
         if (!dlg) return;

@@ -96,14 +96,14 @@
             </div>
 
             <div class="hero-teks">
-                <h1 class="judul-selamat">Welcome, <span class="oranye">User</span></h1>
+                <h1 class="judul-selamat">Wujudkan Visual <span id="heroTeksKetik"><span style="color:#00B7CD;">Desain Grafis</span> &amp; <span class="oranye">3D</span> Impianmu</span><span class="kursor-ketik" aria-hidden="true"></span></h1>
                 <p class="teks-selamat">
                     Studio kreatif jasa Desain Grafis dan 3D Modelling profesional. Konsultasikan kebutuhan visualmu bersama
                     Viz3D Assistant dan pantau progres pengerjaan secara transparan.
                 </p>
-                <a href="#buat-pesanan" class="tombol-order tautan-modul-lain" data-fitur="Buat Pesanan (Wizard 5 Langkah)">
-                    <i class="fa-solid fa-wand-magic-sparkles"></i>
-                    <span>Make an Order</span>
+                <a href="{{ route('klien.pesanan.buat') }}" class="tombol-order">
+                    <i class="fa-solid fa-bag-shopping"></i>
+                    <span>Buat Pesanan</span>
                 </a>
             </div>
         </div>
@@ -351,7 +351,7 @@
         <div class="container">
             <div class="row align-items-center gy-4">
                 <div class="col-md-7">
-                    <h2 class="judul-footer mb-2">Viz<span class="oranye">3D</span> Studio</h2>
+                    <h2 class="judul-footer mb-2"><span style="color:#00B7CD;">Viz</span><span class="oranye">3D</span> Studio</h2>
                     <address class="mb-0 text-white-50">
                         Platform Layanan Desain Grafis &amp; 3D Modelling Imersif.<br>
                         Jl. Kreatif Digital No. 3, Banjarbaru &bull; support@viz3d.id
@@ -401,7 +401,7 @@
         </div>
         <div class="dlg-publik__foot">
             <button type="button" class="btn-batal" data-tutup-modal>Kembali</button>
-            <a href="#buat-pesanan" class="btn-utama tautan-modul-lain" data-fitur="Buat Pesanan — Jasa 3D Modelling">Buat Pesanan</a>
+            <a href="{{ route('klien.pesanan.buat', ['kategori' => '3D Modelling']) }}" class="btn-utama">Buat Pesanan</a>
         </div>
     </dialog>
 
@@ -436,7 +436,7 @@
         </div>
         <div class="dlg-publik__foot">
             <button type="button" class="btn-batal" data-tutup-modal>Kembali</button>
-            <a href="#buat-pesanan" class="btn-utama tautan-modul-lain" data-fitur="Buat Pesanan — Jasa Desain Grafis">Buat Pesanan</a>
+            <a href="{{ route('klien.pesanan.buat', ['kategori' => 'Desain Grafis']) }}" class="btn-utama">Buat Pesanan</a>
         </div>
     </dialog>
 

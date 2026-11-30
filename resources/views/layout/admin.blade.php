@@ -84,7 +84,8 @@
                     </a>
                 </li>
                 <li>
-                    <a href="#pesanan" class="menu-admin-segera" data-modul="Kelola Pesanan & Penugasan Desainer (Wireframe 5)">
+                    <a href="{{ route('admin.pesanan') }}"
+                       @if(Request::routeIs('admin.pesanan')) aria-current="page" @endif>
                         <i class="fa-solid fa-box-open"></i>
                         <span>Pesanan</span>
                     </a>

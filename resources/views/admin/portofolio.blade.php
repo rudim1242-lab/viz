@@ -93,12 +93,7 @@
         <div>
             <h1>KELOLA Portofolio</h1>
             <p>Awasi seluruh karya portofolio yang diunggah para desainer dan hapus konten yang tidak pantas.</p>
-            <div class="mt-2">
-                <a href="{{ route('publik.beranda') }}" class="ad-btn garis kecil">
-                    <i class="fa-solid fa-house"></i>
-                    <span>Halaman Utama</span>
-                </a>
-            </div>
+            
         </div>
     </div>
 
