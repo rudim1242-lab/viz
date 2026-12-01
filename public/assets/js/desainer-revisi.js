@@ -13,11 +13,16 @@
         var kotakKosong = document.getElementById('kosongRevisiDesainer');
         var btnFilterTerlambat = document.getElementById('btnFilterTerlambatRevisi');
 
+        var urlKirimTemplate = halaman.dataset.urlKirim || '';
+        var urlLampiranTemplate = halaman.dataset.urlLampiran || '';
+        var urlBriefTemplate = halaman.dataset.urlBrief || '';
+
         var barisTabel = tabel ? Array.from(tabel.querySelectorAll('tbody tr')) : [];
 
         // Modal 1: CATATAN REVISI
         var dlgCatatan = document.getElementById('dlgCatatanRevisi');
         var btnUnduhLampiran = document.getElementById('btnUnduhLampiranKlien');
+        var btnLihatBriefAwal = document.getElementById('btnLihatBriefAwal');
         var btnLihatHasilAwal = document.getElementById('btnLihatHasilAwal');
 
         // Modal 2: UNGGAH HASIL REVISI
@@ -154,15 +159,21 @@
             document.getElementById('revDetCatatan').textContent = tr.dataset.catatan || '-';
             document.getElementById('revDetLampiran').textContent = tr.dataset.lampiran || 'Tidak ada lampiran';
 
-            dlgCatatan.showModal();
-        }
+            if (btnUnduhLampiran) {
+                if (tr.dataset.lampiran && urlLampiranTemplate && tr.dataset.id) {
+                    btnUnduhLampiran.href = urlLampiranTemplate.replace('__ID__', encodeURIComponent(tr.dataset.id));
+                    btnUnduhLampiran.hidden = false;
+                } else {
+                    btnUnduhLampiran.href = '#';
+                    btnUnduhLampiran.hidden = true;
+                }
+            }
 
-        if (btnUnduhLampiran) {
-            btnUnduhLampiran.addEventListener('click', function () {
-                if (!barisAktifDetail) return;
-                var namaFile = barisAktifDetail.dataset.lampiran || 'lampiran-klien.pdf';
-                toast('success', 'Mengunduh lampiran klien: ' + namaFile);
-            });
+            if (btnLihatBriefAwal && urlBriefTemplate && tr.dataset.id) {
+                btnLihatBriefAwal.href = urlBriefTemplate.replace('__ID__', encodeURIComponent(tr.dataset.id));
+            }
+
+            dlgCatatan.showModal();
         }
 
         if (btnLihatHasilAwal) {
@@ -173,20 +184,46 @@
                 var noPesanan = barisAktifDetail.dataset.no || '';
 
                 tutupDialog(dlgCatatan);
-                Swal.fire({
-                    title: 'Hasil Awal (' + noPesanan + ')',
-                    text: ket,
-                    imageUrl: imgUrl,
-                    imageAlt: ket,
-                    imageWidth: 420,
-                    confirmButtonText: 'Kembali ke Catatan',
-                    buttonsStyling: false,
-                    customClass: { confirmButton: 'ad-btn gelap' }
-                }).then(function () {
-                    if (dlgCatatan && barisAktifDetail) {
-                        dlgCatatan.showModal();
-                    }
-                });
+                if (!imgUrl) {
+                    Swal.fire({
+                        icon: 'info',
+                        title: 'Hasil Awal (' + noPesanan + ')',
+                        text: 'Belum ada file hasil awal yang diunggah untuk pesanan ini.',
+                        confirmButtonText: 'Kembali ke Catatan',
+                        buttonsStyling: false,
+                        customClass: { confirmButton: 'ad-btn gelap' }
+                    }).then(function () {
+                        if (dlgCatatan && barisAktifDetail) dlgCatatan.showModal();
+                    });
+                    return;
+                }
+
+                var isImg = /\.(png|jpe?g|webp|gif)$/i.test(imgUrl);
+                if (isImg) {
+                    Swal.fire({
+                        title: 'Hasil Awal (' + noPesanan + ')',
+                        text: ket,
+                        imageUrl: imgUrl,
+                        imageAlt: ket,
+                        imageWidth: 420,
+                        confirmButtonText: 'Kembali ke Catatan',
+                        buttonsStyling: false,
+                        customClass: { confirmButton: 'ad-btn gelap' }
+                    }).then(function () {
+                        if (dlgCatatan && barisAktifDetail) dlgCatatan.showModal();
+                    });
+                } else {
+                    Swal.fire({
+                        icon: 'info',
+                        title: 'Hasil Awal (' + noPesanan + ')',
+                        html: '<p style="margin-bottom:.75rem;">' + ket + '</p><a href="' + imgUrl + '" target="_blank" rel="noopener" class="ad-btn utama kecil">Buka / Unduh File</a>',
+                        confirmButtonText: 'Kembali ke Catatan',
+                        buttonsStyling: false,
+                        customClass: { confirmButton: 'ad-btn gelap' }
+                    }).then(function () {
+                        if (dlgCatatan && barisAktifDetail) dlgCatatan.showModal();
+                    });
+                }
             });
         }
 
@@ -219,6 +256,10 @@
             barisAktifUnggah = tr;
             resetFormUnggah();
 
+            if (formUnggah && urlKirimTemplate && tr.dataset.id) {
+                formUnggah.action = urlKirimTemplate.replace('__ID__', encodeURIComponent(tr.dataset.id));
+            }
+
             document.getElementById('revUpNo').textContent = tr.dataset.no || '-';
             document.getElementById('revUpKe').textContent = tr.dataset.revisiKe || '1';
             document.getElementById('revUpKuota').textContent = tr.dataset.sisaKuota || '0';
@@ -233,13 +274,13 @@
         function prosesFileDipilih(file) {
             if (!file) return;
 
-            var ekstensiValid = /\.(png|jpe?g|webp|pdf|glb)$/i;
+            var ekstensiValid = /\.(png|jpe?g|webp|pdf|glb|gltf|zip|rar)$/i;
             if (!ekstensiValid.test(file.name)) {
                 tutupDialog(dlgUnggah);
                 Swal.fire({
                     icon: 'error',
                     title: 'Format File Tidak Didukung',
-                    text: 'Unggah file hasil revisi berformat PNG, JPG, WEBP, PDF, atau GLB.',
+                    text: 'Unggah file hasil revisi berformat PNG, JPG, WEBP, PDF, GLB, GLTF, ZIP, atau RAR.',
                     confirmButtonText: 'Mengerti',
                     buttonsStyling: false,
                     customClass: { confirmButton: 'ad-btn gelap' }
@@ -259,6 +300,11 @@
             }
 
             fileTerpilih = file;
+            if (typeof DataTransfer !== 'undefined' && inputFile) {
+                var dt = new DataTransfer();
+                dt.items.add(file);
+                inputFile.files = dt.files;
+            }
             previewObjectUrl = URL.createObjectURL(file);
             progresUnggah = 0;
 
@@ -395,23 +441,7 @@
                         return;
                     }
 
-                    // Perbarui status baris tabel secara dinamis
-                    barisAktifUnggah.dataset.status = 'Revisi Terkirim';
-                    barisAktifUnggah.dataset.terlambat = '0';
-                    barisAktifUnggah.classList.remove('lewat');
-
-                    var selStatus = barisAktifUnggah.querySelector('[data-sel-status]');
-                    if (selStatus) {
-                        selStatus.innerHTML = '<span class="ad-lencana selesai">Revisi Terkirim</span>';
-                    }
-                    var badgeTelat = barisAktifUnggah.querySelector('.ad-badge-telat');
-                    if (badgeTelat && badgeTelat.parentElement) {
-                        badgeTelat.parentElement.remove();
-                    }
-
-                    terapkanFilter();
-                    resetFormUnggah();
-                    toast('success', 'Hasil revisi ' + noPesanan + ' berhasil dikirim ke klien.');
+                    formUnggah.submit();
                 });
             });
         }

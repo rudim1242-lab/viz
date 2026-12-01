@@ -1,5 +1,9 @@
 @php
-    $profilNav = $profilNav ?? ['nama' => 'Raka Pratama', 'status' => 'Tersedia'];
+    $userDesainer = \Illuminate\Support\Facades\Auth::user();
+    $profilNav = $profilNav ?? [
+        'nama'   => $userDesainer->name ?? 'Desainer',
+        'status' => $userDesainer->status_ketersediaan ?? 'Tersedia',
+    ];
 @endphp
 <!DOCTYPE html>
 <html lang="id">
@@ -33,10 +37,13 @@
 
             <div class="ad-user">
                 <span class="ad-av">{{ strtoupper(substr($profilNav['nama'], 0, 1)) }}</span>
-                <span class="teks">Desainer</span>
+                <span class="teks">{{ $profilNav['nama'] }}</span>
                 <span id="statusNav" class="ad-titik {{ strtolower($profilNav['status']) === 'tersedia' ? 'aktif' : 'mati' }}">{{ $profilNav['status'] }}</span>
             </div>
 
+            <form id="formLogoutDesainer" action="{{ route('logout') }}" method="POST" style="display:none;">
+                @csrf
+            </form>
             <button type="button" class="ad-btn garis kecil" id="tombolKeluar">
                 <i class="fa-solid fa-right-from-bracket"></i>
                 <span>Keluar</span>
@@ -132,11 +139,41 @@
                     customClass: { confirmButton: 'ad-btn gelap', cancelButton: 'ad-btn garis' }
                 }).then(function (hasil) {
                     if (hasil.isConfirmed) {
-                        window.location.href = '{{ url('/') }}';
+                        var formLogout = document.getElementById('formLogoutDesainer');
+                        if (formLogout) formLogout.submit();
+                        else window.location.href = '{{ url('/') }}';
                     }
                 });
             });
         }
+
+        @if (session('status'))
+            Swal.fire({
+                icon: @json(session('status')['icon'] ?? 'success'),
+                title: @json(session('status')['judul'] ?? 'Berhasil'),
+                text: @json(session('status')['pesan'] ?? ''),
+                background: @json((session('status')['icon'] ?? 'success') === 'success' ? '#9FED72' : '#FFCB56'),
+                color: @json((session('status')['icon'] ?? 'success') === 'success' ? '#143601' : '#3D2800'),
+                iconColor: @json((session('status')['icon'] ?? 'success') === 'success' ? '#143601' : '#3D2800'),
+                confirmButtonText: 'Oke',
+                buttonsStyling: false,
+                customClass: { confirmButton: 'ad-btn gelap' }
+            });
+        @endif
+
+        @if ($errors->any())
+            Swal.fire({
+                icon: 'warning',
+                title: 'Validasi Gagal',
+                html: @json('<ul style="text-align:left;margin:0;padding-left:1.2rem;">' . collect($errors->all())->map(fn ($e) => '<li>' . e($e) . '</li>')->implode('') . '</ul>'),
+                background: '#FFCB56',
+                color: '#3D2800',
+                iconColor: '#3D2800',
+                confirmButtonText: 'Perbaiki',
+                buttonsStyling: false,
+                customClass: { confirmButton: 'ad-btn gelap' }
+            });
+        @endif
     });
 </script>
 @stack('skrip')

@@ -37,7 +37,14 @@ return [
 
     'gemini' => [
         'key'   => env('GEMINI_API_KEY'),
-        'model' => env('GEMINI_MODEL', 'gemini-3.5-flash-lite'),
+        'model' => env('GEMINI_MODEL', 'gemini-2.5-flash'),
+    ],
+
+    'midtrans' => [
+        'enabled'       => filter_var(env('MIDTRANS_ENABLED', false), FILTER_VALIDATE_BOOLEAN),
+        'server_key'    => trim((string) env('MIDTRANS_SERVER_KEY', '')),
+        'client_key'    => trim((string) env('MIDTRANS_CLIENT_KEY', '')),
+        'is_production' => filter_var(env('MIDTRANS_IS_PRODUCTION', false), FILTER_VALIDATE_BOOLEAN),
     ],
 
 ];

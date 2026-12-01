@@ -3,56 +3,11 @@
 @section('judul', 'Tugas Saya')
 
 @php
-    // ===== Data Dummy Daftar Tugas Desainer (S3-1-a & S3-6-b) =====
-    $daftarTugasDesainer = [
-        [
-            'no_pesanan'  => 'VIZ-20261121-084',
-            'layanan'     => 'Paket Premium — 3D Karakter Maskot',
-            'nama_proyek' => 'Karakter Maskot 3D Robot Edukasi',
-            'klien'       => 'Hendra Kusuma',
-            'deadline'    => '28 Nov 2026',
-            'terlambat'   => true,
-            'status'      => 'Dikerjakan',
-        ],
-        [
-            'no_pesanan'  => 'VIZ-20261120-079',
-            'layanan'     => 'Paket Basic — Poster Acara',
-            'nama_proyek' => 'Poster Seminar Teknologi AI Kampus',
-            'klien'       => 'Kania Event',
-            'deadline'    => '27 Nov 2026',
-            'terlambat'   => true,
-            'status'      => 'Revisi',
-        ],
-        [
-            'no_pesanan'  => 'VIZ-20261130-104',
-            'layanan'     => 'Paket Standard — Poster & Banner',
-            'nama_proyek' => 'Poster Festival Musik Senja 2026',
-            'klien'       => 'Andi Wijaya',
-            'deadline'    => '04 Des 2026',
-            'terlambat'   => false,
-            'status'      => 'Dikerjakan',
-        ],
-        [
-            'no_pesanan'  => 'VIZ-20261127-098',
-            'layanan'     => 'Paket Standard — 3D Produk (.GLB)',
-            'nama_proyek' => 'Model 3D Kemasan Botol Serum',
-            'klien'       => 'Mira Lestari',
-            'deadline'    => '02 Des 2026',
-            'terlambat'   => false,
-            'status'      => 'Dikerjakan',
-        ],
-        [
-            'no_pesanan'  => 'VIZ-20261125-091',
-            'layanan'     => 'Paket Standard — Banner Promosi',
-            'nama_proyek' => 'Banner Promo Akhir Tahun E-Commerce',
-            'klien'       => 'Budi Santoso',
-            'deadline'    => '01 Des 2026',
-            'terlambat'   => false,
-            'status'      => 'Revisi',
-        ],
-    ];
+    // Data nyata dari MySQL melalui CdesainerPesanan@index (S3-1-a & S3-6-b)
+    $daftarTugasDesainer = $daftarTugasDesainer ?? [];
 
     $tugasTerlambat = collect($daftarTugasDesainer)->where('terlambat', true)->values();
+    $tugasTerbaru = collect($daftarTugasDesainer)->first();
     $kelasStatus = fn ($st) => match ($st) {
         'Dikerjakan' => 'dikerjakan',
         'Revisi'     => 'revisi',
@@ -64,7 +19,7 @@
 @section('konten')
 <div id="halamanTugasDesainer"
      data-terlambat-pertama="{{ $tugasTerlambat->first()['no_pesanan'] ?? '' }}"
-     data-tugas-baru="{{ $daftarTugasDesainer[2]['no_pesanan'] ?? '' }}">
+     data-tugas-baru="{{ $tugasTerbaru['no_pesanan'] ?? '' }}">
 
     {{-- Header Halaman sesuai Wireframe 6 Atas --}}
     <div class="ad-judul-halaman">
@@ -184,7 +139,7 @@
                             </td>
                             <td class="aksi" data-label="Status">
                                 <span class="ad-st {{ $kelasStatus($t['status']) }}" style="margin-right:.45rem;">{{ $t['status'] }}</span>
-                                <a href="{{ route('desainer.tugas.detail', ['no' => $t['no_pesanan']]) }}"
+                                <a href="{{ route('desainer.tugas.detail', $t['id']) }}"
                                    class="ad-btn garis kecil">Detail</a>
                             </td>
                         </tr>

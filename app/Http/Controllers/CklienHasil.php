@@ -5,366 +5,247 @@ namespace App\Http\Controllers;
 use App\Models\MklienHasil;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
-use Illuminate\Support\Facades\Schema;
 
 /**
- * Controller Modul #7: Meninjau Hasil & Mengajukan Revisi (Klien)
- * - S4-3-d  : Meninjau & Menyetujui Hasil Pesanan / Mengunduh Hasil Final
- * - S4-7-a  : Mengajukan Revisi (dengan Pengecekan Sisa Kuota Revisi)
- * - S4-9-a  : Membeli Kuota Revisi Tambahan (Top-Up Kuota)
- * - S4-10-a : Mengajukan Komplain Pesanan
+ * Controller Modul #7 — Meninjau Hasil & Mengajukan Revisi (Role Klien)
+ * - S4-3-d : Meninjau Hasil Desain, Menyetujui Hasil Akhir, & Mengunduh File Hasil
+ * - S4-7-a : Mengajukan Revisi (Cek Kuota + Upload Lampiran ke public/uploads/revisi/)
+ * - S4-9-a : Isi Ulang Kuota Revisi Tambahan
  */
 class CklienHasil extends Controller
 {
-    /**
-     * Ambil ID klien aktif (fallback 2 saat pratinjau tanpa login).
-     */
-    private function idKlienAktif()
+    private function idKlienLogin(): int
     {
-        return Auth::id() ?? 2;
+        return (int) Auth::id();
     }
 
     /**
-     * Catat log perubahan ke tabel riwayat_status jika tabel tersedia.
+     * Daftar paket isi ulang kuota revisi (S4-9-a).
      */
-    private function catatRiwayatStatus(int $idPesanan, string $statusBaru, string $keterangan): void
-    {
-        if (Schema::hasTable('riwayat_status')) {
-            DB::table('riwayat_status')->insert([
-                'id_pesanan' => $idPesanan,
-                'aktor'      => 'Klien',
-                'status'     => $statusBaru,
-                'keterangan' => $keterangan,
-                'created_at' => now(),
-                'updated_at' => now(),
-            ]);
-        }
-    }
-
-    /**
-     * Daftar paket kuota revisi tambahan sesuai desain Viz3D (S4-9-a).
-     */
-    private function daftarPaketKuota(): array
+    private function paketKuotaRevisi(): array
     {
         return [
             'Kuota Biasa' => [
-                'nama'   => 'Kuota Biasa',
-                'jumlah' => 1,
-                'harga'  => 25000,
+                'kode'   => 'Kuota Biasa',
+                'tambah' => 2,
+                'harga'  => 35000,
+                'ket'    => 'Tambah +2 kali kuota revisi untuk pesanan ini',
             ],
             'Kuota Extra' => [
-                'nama'   => 'Kuota Extra',
-                'jumlah' => 3,
-                'harga'  => 60000,
+                'kode'   => 'Kuota Extra',
+                'tambah' => 5,
+                'harga'  => 75000,
+                'ket'    => 'Tambah +5 kali kuota revisi (lebih hemat untuk revisi detail)',
             ],
         ];
     }
 
     /**
-     * Halaman daftar pesanan klien yang siap ditinjau / sudah selesai.
+     * S4-3-d: Halaman daftar & peninjauan hasil desain milik klien yang sedang login.
      */
-    public function index(Request $request)
+    public function index(Request $request, ?int $id = null)
     {
-        $judul = 'Tinjau Hasil Pesanan';
-        $idKlien = $this->idKlienAktif();
-        $daftarPesanan = collect();
+        $judul = 'Tinjau Hasil Awal — Viz3D Studio';
+        $idKlien = $this->idKlienLogin();
+        $mklien = new MklienHasil();
 
-        if (Schema::hasTable('pesanan')) {
-            $query = DB::table('pesanan')
-                ->leftJoin('layanan', 'pesanan.id_layanan', '=', 'layanan.id')
-                ->leftJoin('users as desainer', 'pesanan.id_desainer', '=', 'desainer.id')
-                ->select(
-                    'pesanan.*',
-                    'layanan.nama_layanan',
-                    'layanan.kategori as kategori_layanan',
-                    'desainer.name as nama_desainer'
-                )
-                ->where('pesanan.id_klien', $idKlien);
+        $daftarPesananKlien = $mklien->ambilDaftarPesananKlien($idKlien);
+        $paketKuota = array_values($this->paketKuotaRevisi());
+        $pesananTinjau = null;
 
-            if ($request->filled('status') && $request->query('status') !== 'semua') {
-                $query->where('pesanan.status_pesanan', $request->query('status'));
-            }
+        $idDipilih = $id ?? ($request->filled('pesanan') ? (int) $request->query('pesanan') : null);
 
-            if ($request->filled('cari')) {
-                $cari = $request->query('cari');
-                $query->where(function ($q) use ($cari) {
-                    $q->where('pesanan.no_pesanan', 'like', '%' . $cari . '%')
-                        ->orWhere('pesanan.judul_pesanan', 'like', '%' . $cari . '%');
-                });
-            }
-
-            $daftarPesanan = $query->orderBy('pesanan.updated_at', 'desc')->get();
-        }
-
-        $paketKuota = $this->daftarPaketKuota();
-
-        return view('klien.hasil.index', compact('judul', 'daftarPesanan', 'paketKuota'));
-    }
-
-    /**
-     * S4-3-d: Halaman detail pratinjau hasil pengerjaan & opsi keputusan klien.
-     */
-    public function show($id)
-    {
-        $judul = 'Detail Hasil Pesanan';
-        $idKlien = $this->idKlienAktif();
-
-        $pesanan = DB::table('pesanan')
-            ->leftJoin('layanan', 'pesanan.id_layanan', '=', 'layanan.id')
-            ->leftJoin('users as desainer', 'pesanan.id_desainer', '=', 'desainer.id')
-            ->select(
-                'pesanan.*',
-                'layanan.nama_layanan',
-                'layanan.kategori as kategori_layanan',
-                'desainer.name as nama_desainer'
-            )
-            ->where('pesanan.id', $id)
-            ->where('pesanan.id_klien', $idKlien)
-            ->first();
-
-        if (!$pesanan) {
-            return redirect()->route('klien.hasil')->with('status', [
-                'judul' => 'Tidak Ditemukan',
-                'pesan' => 'Data pesanan tidak ditemukan.',
-                'icon'  => 'error',
-            ]);
-        }
-
-        $riwayatStatus = collect();
-        if (Schema::hasTable('riwayat_status')) {
-            $riwayatStatus = DB::table('riwayat_status')
-                ->where('id_pesanan', $id)
-                ->orderBy('created_at', 'desc')
-                ->get();
-        }
-
-        $paketKuota = $this->daftarPaketKuota();
-
-        return view('klien.hasil.detail', compact('judul', 'pesanan', 'riwayatStatus', 'paketKuota'));
-    }
-
-    /**
-     * S4-3-d (Jalur 1): Klien menyetujui hasil pengerjaan -> status berubah Selesai.
-     */
-    public function setujuiHasil($id)
-    {
-        $pesanan = MklienHasil::where('id', $id)
-            ->where('id_klien', $this->idKlienAktif())
-            ->firstOrFail();
-
-        if ($pesanan->status_pesanan !== 'Menunggu Review') {
-            return back()->with('status', [
-                'judul' => 'Aksi Tidak Valid',
-                'pesan' => 'Pesanan ini belum berstatus Menunggu Review.',
-                'icon'  => 'warning',
-            ]);
-        }
-
-        $pesanan->update([
-            'status_pesanan' => 'Selesai',
-            'progres'        => 100,
-        ]);
-
-        $this->catatRiwayatStatus(
-            $pesanan->id,
-            'Selesai',
-            'Klien menyetujui hasil pengerjaan dan menyelesaikan pesanan.'
-        );
-
-        return redirect()->route('klien.hasil.detail', $pesanan->id)->with('status', [
-            'judul' => 'Pesanan Selesai',
-            'pesan' => 'Hasil pekerjaan telah disetujui. File final kini dapat diunduh penuh.',
-            'icon'  => 'success',
-        ]);
-    }
-
-    /**
-     * S4-3-d: Mengunduh file hasil pengerjaan (terproteksi milik klien bersangkutan).
-     */
-    public function downloadHasil($id)
-    {
-        $pesanan = MklienHasil::where('id', $id)
-            ->where('id_klien', $this->idKlienAktif())
-            ->firstOrFail();
-
-        $pathFile = $pesanan->fileHasilTerbaru();
-
-        if (empty($pathFile) || !File::exists(public_path($pathFile))) {
-            return back()->with('status', [
-                'judul' => 'File Tidak Tersedia',
-                'pesan' => 'File hasil pekerjaan belum diunggah oleh desainer.',
-                'icon'  => 'warning',
-            ]);
-        }
-
-        return response()->download(public_path($pathFile));
-    }
-
-    /**
-     * S4-7-a (Jalur 2): Klien mengajukan revisi dengan pengecekan sisa_kuota_revisi > 0.
-     */
-    public function ajukanRevisi(Request $request, $id)
-    {
-        $pesanan = MklienHasil::where('id', $id)
-            ->where('id_klien', $this->idKlienAktif())
-            ->firstOrFail();
-
-        // Validasi kuota revisi (S4-7-a): jika 0, arahkan untuk membuka modal Top-Up Kuota
-        if (!$pesanan->punyaKuotaRevisi()) {
-            return back()
-                ->with('buka_modal_kuota', true)
-                ->with('status', [
-                    'judul' => 'Kuota Revisi Habis',
-                    'pesan' => 'Sisa kuota revisi Anda 0. Silakan beli paket kuota revisi tambahan terlebih dahulu.',
+        if ($idDipilih !== null) {
+            $pesananTinjau = $mklien->ambilDetailPesananKlien($idKlien, $idDipilih);
+            if (!$pesananTinjau && !empty($daftarPesananKlien)) {
+                return redirect()->route('klien.pesanan.tinjau')->with('status', [
+                    'judul' => 'Akses Ditolak / Tidak Ditemukan',
+                    'pesan' => 'Pesanan tidak ditemukan atau bukan milik akun Anda.',
                     'icon'  => 'warning',
                 ]);
+            }
+        } elseif (!empty($daftarPesananKlien)) {
+            // Prioritaskan pesanan terbaru yang sudah memiliki unggahan hasil desainer
+            $prioritas = collect($daftarPesananKlien)->first(fn ($p) => $p['ada_hasil_awal'] || $p['ada_hasil_final'])
+                ?? $daftarPesananKlien[0];
+            $pesananTinjau = $mklien->ambilDetailPesananKlien($idKlien, (int) $prioritas['id']);
         }
 
-        $request->validate([
-            'catatan_revisi' => 'required|string|max:1000',
-        ], [
-            'catatan_revisi.required' => 'Detail poin revisi wajib diisi agar desainer memahami perubahan yang diminta.',
-            'catatan_revisi.max'      => 'Catatan revisi maksimal 1000 karakter.',
-        ]);
-
-        $sisaKuotaBaru = max(0, $pesanan->sisa_kuota_revisi - 1);
-
-        $pesanan->update([
-            'status_pesanan'    => 'Revisi',
-            'catatan_revisi'    => $request->catatan_revisi,
-            'sisa_kuota_revisi' => $sisaKuotaBaru,
-            'progres'           => 75,
-        ]);
-
-        $this->catatRiwayatStatus(
-            $pesanan->id,
-            'Revisi',
-            'Klien mengajukan revisi (Sisa kuota revisi: ' . $sisaKuotaBaru . ').'
-        );
-
-        return redirect()->route('klien.hasil.detail', $pesanan->id)->with('status', [
-            'judul' => 'Revisi Terkirim',
-            'pesan' => 'Permintaan revisi berhasil dikirim ke desainer. Sisa kuota revisi: ' . $sisaKuotaBaru . '.',
-            'icon'  => 'success',
-        ]);
+        return view('klien.tinjau-hasil', compact('judul', 'daftarPesananKlien', 'pesananTinjau', 'paketKuota'));
     }
 
     /**
-     * S4-9-a: Membeli paket kuota revisi tambahan (Kuota Biasa / Kuota Extra).
+     * S4-3-d: Klien menyetujui hasil pekerjaan -> status berubah Selesai + waktu_selesai.
      */
-    public function beliKuotaRevisi(Request $request, $id)
+    public function setujui($id)
     {
-        $pesanan = MklienHasil::where('id', $id)
-            ->where('id_klien', $this->idKlienAktif())
-            ->firstOrFail();
+        $idKlien = $this->idKlienLogin();
+        $mklien = new MklienHasil();
+        $noPesanan = $mklien->setujuiHasil($idKlien, (int) $id);
 
-        $request->validate([
-            'paket_kuota'       => 'required|in:Kuota Biasa,Kuota Extra',
-            'metode_pembayaran' => 'required|in:Transfer Bank,E-Wallet,QRIS',
-        ], [
-            'paket_kuota.required'       => 'Pilih paket kuota revisi terlebih dahulu.',
-            'paket_kuota.in'             => 'Pilihan paket kuota tidak valid.',
-            'metode_pembayaran.required' => 'Pilih metode pembayaran.',
-            'metode_pembayaran.in'       => 'Metode pembayaran harus Transfer Bank, E-Wallet, atau QRIS.',
-        ]);
-
-        $daftarPaket = $this->daftarPaketKuota();
-        $paketDipilih = $daftarPaket[$request->paket_kuota];
-
-        // Simpan riwayat transaksi pembayaran top-up jika tabel pembayaran tersedia
-        if (Schema::hasTable('pembayaran')) {
-            DB::table('pembayaran')->insert([
-                'id_pesanan'        => $pesanan->id,
-                'jenis_transaksi'   => 'Top-Up Kuota Revisi (' . $paketDipilih['nama'] . ')',
-                'metode_pembayaran' => $request->metode_pembayaran,
-                'jumlah_bayar'      => $paketDipilih['harga'],
-                'status_pembayaran' => 'Terverifikasi',
-                'created_at'        => now(),
-                'updated_at'        => now(),
+        if (!$noPesanan) {
+            return redirect()->route('klien.pesanan.tinjau')->with('status', [
+                'judul' => 'Akses Ditolak',
+                'pesan' => 'Pesanan tidak ditemukan atau bukan milik Anda.',
+                'icon'  => 'warning',
             ]);
         }
 
-        $kuotaSetelahTopUp = $pesanan->sisa_kuota_revisi + $paketDipilih['jumlah'];
-
-        $pesanan->update([
-            'sisa_kuota_revisi' => $kuotaSetelahTopUp,
-        ]);
-
-        $this->catatRiwayatStatus(
-            $pesanan->id,
-            $pesanan->status_pesanan,
-            'Klien membeli ' . $paketDipilih['nama'] . ' (+' . $paketDipilih['jumlah'] . ' kuota revisi).'
-        );
-
-        return redirect()->route('klien.hasil.detail', $pesanan->id)
-            ->with('buka_modal_revisi', true)
+        return redirect()->route('klien.pesanan.tinjau', (int) $id)
+            ->with('banner_aksi', 'setujui')
             ->with('status', [
-                'judul' => 'Kuota Berhasil Ditambahkan',
-                'pesan' => $paketDipilih['nama'] . ' aktif! Total kuota revisi Anda sekarang: ' . $kuotaSetelahTopUp . '.',
+                'judul' => 'Hasil Disetujui',
+                'pesan' => "Pesanan {$noPesanan} telah disetujui dan berstatus Selesai. Anda kini dapat mengunduh file hasil desain.",
                 'icon'  => 'success',
             ]);
     }
 
     /**
-     * S4-10-a (Jalur 3): Klien mengajukan komplain terhadap hasil pekerjaan.
+     * S4-7-a: Klien mengajukan revisi (validasi di Controller, cek kuota, upload ke public/uploads/revisi/).
      */
-    public function ajukanKomplain(Request $request, $id)
+    public function ajukanRevisi(Request $request, $id)
     {
-        $pesanan = MklienHasil::where('id', $id)
-            ->where('id_klien', $this->idKlienAktif())
-            ->firstOrFail();
-
-        $request->validate([
-            'alasan_komplain' => 'required|string|max:1000',
-            'bukti_komplain'  => 'nullable|file|max:25600',
+        $validated = $request->validate([
+            'catatan_perbaikan' => 'required|string|max:1000',
+            'lampiran_revisi'   => 'nullable|file|mimes:jpg,jpeg,png,pdf|max:10240',
         ], [
-            'alasan_komplain.required' => 'Alasan komplain wajib dijelaskan.',
-            'alasan_komplain.max'      => 'Alasan komplain maksimal 1000 karakter.',
-            'bukti_komplain.max'       => 'Ukuran file bukti maksimal 25 MB.',
+            'catatan_perbaikan.required' => 'Catatan perbaikan wajib diisi agar desainer memahami revisi yang diminta.',
+            'catatan_perbaikan.max'      => 'Catatan perbaikan maksimal 1000 karakter.',
+            'lampiran_revisi.mimes'      => 'Lampiran revisi hanya boleh berformat JPG, PNG, atau PDF.',
+            'lampiran_revisi.max'        => 'Ukuran lampiran revisi maksimal 10 MB.',
         ]);
 
-        $pathBukti = $pesanan->bukti_komplain;
+        $idKlien = $this->idKlienLogin();
+        $mklien = new MklienHasil();
+        $pesanan = $mklien->cariMilikKlien($idKlien, (int) $id);
 
-        if ($request->hasFile('bukti_komplain')) {
-            $file = $request->file('bukti_komplain');
-            $ekstensi = strtolower($file->getClientOriginalExtension());
-            $ekstensiDiizinkan = ['png', 'jpg', 'jpeg', 'webp', 'pdf', 'zip'];
+        if (!$pesanan) {
+            return redirect()->route('klien.pesanan.tinjau')->with('status', [
+                'judul' => 'Akses Ditolak',
+                'pesan' => 'Pesanan tidak ditemukan atau bukan milik Anda.',
+                'icon'  => 'warning',
+            ]);
+        }
 
-            if (!in_array($ekstensi, $ekstensiDiizinkan, true)) {
-                return back()
-                    ->withErrors(['bukti_komplain' => 'Format file bukti harus PNG, JPG, WEBP, PDF, atau ZIP.'])
-                    ->withInput();
-            }
+        if ($pesanan->status_pengerjaan === 'Selesai') {
+            return redirect()->route('klien.pesanan.tinjau', (int) $id)->with('status', [
+                'judul' => 'Pesanan Sudah Selesai',
+                'pesan' => 'Pesanan yang telah disetujui/selesai tidak dapat diajukan revisi kembali.',
+                'icon'  => 'warning',
+            ]);
+        }
 
-            $namaFile = 'KMP_' . $pesanan->no_pesanan . '_' . date('YmdHis') . '.' . $ekstensi;
-            $folderTujuan = public_path('uploads/komplain');
+        $kuotaTotal = (int) ($pesanan->kuota_revisi ?? 0);
+        $terpakai = (int) ($pesanan->revisi_terpakai ?? 0);
+        if (($kuotaTotal - $terpakai) <= 0) {
+            return redirect()->route('klien.pesanan.tinjau', (int) $id)
+                ->with('buka_modal_kuota', true)
+                ->with('status', [
+                    'judul' => 'Kuota Revisi Habis',
+                    'pesan' => 'Sisa kuota revisi Anda 0. Silakan isi ulang kuota revisi terlebih dahulu.',
+                    'icon'  => 'warning',
+                ]);
+        }
+
+        $pathLampiran = null;
+        if ($request->hasFile('lampiran_revisi')) {
+            $file = $request->file('lampiran_revisi');
+            $ext = strtolower($file->getClientOriginalExtension());
+            $namaFile = 'rev_' . $pesanan->no_pesanan . '_' . date('YmdHis') . '_' . uniqid() . '.' . $ext;
+            $folderTujuan = public_path('uploads/revisi');
 
             if (!File::isDirectory($folderTujuan)) {
                 File::makeDirectory($folderTujuan, 0755, true);
             }
 
             $file->move($folderTujuan, $namaFile);
-            $pathBukti = 'uploads/komplain/' . $namaFile;
+            $pathLampiran = 'uploads/revisi/' . $namaFile;
         }
 
-        $pesanan->update([
-            'status_pesanan'  => 'Komplain',
-            'alasan_komplain' => $request->alasan_komplain,
-            'bukti_komplain'  => $pathBukti,
+        $hasil = $mklien->ajukanRevisi($idKlien, (int) $id, $validated['catatan_perbaikan'], $pathLampiran);
+
+        if (!$hasil || !empty($hasil['kuota_habis'])) {
+            return redirect()->route('klien.pesanan.tinjau', (int) $id)
+                ->with('buka_modal_kuota', true)
+                ->with('status', [
+                    'judul' => 'Kuota Revisi Habis',
+                    'pesan' => 'Sisa kuota revisi Anda tidak mencukupi. Silakan isi ulang kuota terlebih dahulu.',
+                    'icon'  => 'warning',
+                ]);
+        }
+
+        return redirect()->route('klien.pesanan.tinjau', (int) $id)
+            ->with('banner_aksi', 'revisi')
+            ->with('status', [
+                'judul' => 'Revisi Dikirim',
+                'pesan' => "Permintaan revisi untuk {$hasil['no_pesanan']} telah dikirim ke Desainer. Sisa kuota revisi: {$hasil['sisa_kuota']}.",
+                'icon'  => 'success',
+            ]);
+    }
+
+    /**
+     * S4-9-a: Isi ulang kuota revisi tambahan.
+     */
+    public function isiUlangKuota(Request $request, $id)
+    {
+        $validated = $request->validate([
+            'paket_kuota'  => 'required|in:Kuota Biasa,Kuota Extra',
+            'metode_bayar' => 'required|string|max:80',
+        ], [
+            'paket_kuota.required'  => 'Silakan pilih paket isi ulang kuota revisi.',
+            'paket_kuota.in'        => 'Pilihan paket kuota tidak valid.',
+            'metode_bayar.required' => 'Metode pembayaran wajib dipilih.',
         ]);
 
-        $this->catatRiwayatStatus(
-            $pesanan->id,
-            'Komplain',
-            'Klien mengajukan komplain atas hasil pesanan untuk ditinjau Admin.'
+        $paket = $this->paketKuotaRevisi()[$validated['paket_kuota']];
+        $idKlien = $this->idKlienLogin();
+        $mklien = new MklienHasil();
+
+        $hasil = $mklien->tambahKuotaRevisi(
+            $idKlien,
+            (int) $id,
+            $paket['kode'],
+            $paket['tambah'],
+            $paket['harga'],
+            $validated['metode_bayar']
         );
 
-        return redirect()->route('klien.hasil.detail', $pesanan->id)->with('status', [
-            'judul' => 'Komplain Terkirim',
-            'pesan' => 'Laporan komplain Anda telah diteruskan ke Admin untuk dimediasi.',
-            'icon'  => 'info',
-        ]);
+        if (!$hasil) {
+            return redirect()->route('klien.pesanan.tinjau')->with('status', [
+                'judul' => 'Akses Ditolak',
+                'pesan' => 'Pesanan tidak ditemukan atau bukan milik Anda.',
+                'icon'  => 'warning',
+            ]);
+        }
+
+        return redirect()->route('klien.pesanan.tinjau', (int) $id)
+            ->with('banner_aksi', 'kuota')
+            ->with('banner_tambah_kuota', $hasil['tambah'])
+            ->with('status', [
+                'judul' => 'Pembayaran Berhasil',
+                'pesan' => "Kuota revisi {$hasil['no_pesanan']} bertambah +{$hasil['tambah']}. Sisa kuota saat ini: {$hasil['sisa_kuota']}.",
+                'icon'  => 'success',
+            ]);
+    }
+
+    /**
+     * S4-3-d: Unduh file hasil desain final / awal secara aman (verifikasi kepemilikan klien).
+     */
+    public function downloadHasil($id)
+    {
+        $idKlien = $this->idKlienLogin();
+        $mklien = new MklienHasil();
+        $pathRelatif = $mklien->ambilPathFileUnduh($idKlien, (int) $id);
+
+        if (!$pathRelatif || !File::exists(public_path($pathRelatif))) {
+            return back()->with('status', [
+                'judul' => 'File Belum Tersedia',
+                'pesan' => 'File hasil desain belum diunggah oleh desainer atau tidak ditemukan di server.',
+                'icon'  => 'warning',
+            ]);
+        }
+
+        return response()->download(public_path($pathRelatif));
     }
 }

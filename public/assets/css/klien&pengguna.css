@@ -3788,6 +3788,27 @@ body:has(.login-card) {
   object-fit: cover;
   display: block;
 }
+.th-preview-utama:fullscreen,
+.th-preview-utama:-webkit-full-screen {
+  width: 100vw;
+  height: 100vh;
+  aspect-ratio: auto;
+  border: 0;
+  border-radius: 0;
+  background: #0f172a;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1.5rem;
+}
+.th-preview-utama:fullscreen img,
+.th-preview-utama:-webkit-full-screen img {
+  width: auto;
+  height: auto;
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}
 .th-thumbs {
   display: grid;
   grid-template-columns: repeat(2, 1fr);

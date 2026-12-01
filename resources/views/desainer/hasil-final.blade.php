@@ -3,69 +3,9 @@
 @section('judul', 'Hasil Final')
 
 @php
-    // ===== Data Dummy Daftar Pesanan Hasil Final Desainer (S3-3-b) =====
-    $daftarHasilFinal = [
-        [
-            'no_pesanan'     => 'VIZ-20261121-084',
-            'layanan'        => 'Paket Premium — 3D Karakter Maskot (3D)',
-            'nama_proyek'    => 'Karakter Maskot 3D Robot Edukasi',
-            'klien'          => 'Hendra Kusuma',
-            'deadline'       => '28 Nov 2026',
-            'terlambat'      => true,
-            'status'         => 'Siap Upload Final',
-            'disetujui'      => true,
-            'bayar_lunas'    => true,
-            'ket_syarat'     => 'Hasil revisi disetujui klien & pembayaran lunas',
-        ],
-        [
-            'no_pesanan'     => 'VIZ-20261125-091',
-            'layanan'        => 'Paket Standard — Visualisasi 3D Interior (3D)',
-            'nama_proyek'    => 'Visualisasi 3D Interior Dapur Modern',
-            'klien'          => 'Andi Wijaya',
-            'deadline'       => '03 Des 2026',
-            'terlambat'      => false,
-            'status'         => 'Siap Upload Final',
-            'disetujui'      => true,
-            'bayar_lunas'    => true,
-            'ket_syarat'     => 'Hasil awal disetujui klien & pembayaran lunas',
-        ],
-        [
-            'no_pesanan'     => 'VIZ-20261127-098',
-            'layanan'        => 'Paket Standard — Banner Promosi (Grafis)',
-            'nama_proyek'    => 'Banner Promo Akhir Tahun E-Commerce',
-            'klien'          => 'Budi Santoso',
-            'deadline'       => '04 Des 2026',
-            'terlambat'      => false,
-            'status'         => 'Siap Upload Final',
-            'disetujui'      => true,
-            'bayar_lunas'    => true,
-            'ket_syarat'     => 'Hasil revisi ke-1 disetujui klien & pembayaran lunas',
-        ],
-        [
-            'no_pesanan'     => 'VIZ-20261130-104',
-            'layanan'        => 'Paket Basic — Poster Acara (Grafis)',
-            'nama_proyek'    => 'Poster Festival Musik Senja 2026',
-            'klien'          => 'Kania Event',
-            'deadline'       => '06 Des 2026',
-            'terlambat'      => false,
-            'status'         => 'Menunggu Persetujuan',
-            'disetujui'      => false,
-            'bayar_lunas'    => false,
-            'ket_syarat'     => 'Klien belum menyetujui hasil awal / pelunasan belum terverifikasi',
-        ],
-        [
-            'no_pesanan'     => 'VIZ-20261118-072',
-            'layanan'        => 'Paket Premium — 3D Produk (.GLB/.BLEND) (3D)',
-            'nama_proyek'    => 'Model 3D Kemasan Botol Serum',
-            'klien'          => 'Mira Lestari',
-            'deadline'       => '25 Nov 2026',
-            'terlambat'      => false,
-            'status'         => 'SELESAI',
-            'disetujui'      => true,
-            'bayar_lunas'    => true,
-            'ket_syarat'     => 'File final telah diunggah & diserahkan ke klien',
-        ],
-    ];
+    // Data nyata dari MySQL melalui CdesainerHasilFinal@index (S3-3-b)
+    $daftarHasilFinal = $daftarHasilFinal ?? [];
+    $noFinalTerkirim = session('banner_final_terkirim');
 
     $finalTerlambat = collect($daftarHasilFinal)->where('terlambat', true)->values();
 
@@ -78,15 +18,23 @@
 @endphp
 
 @section('konten')
-<div id="halamanHasilFinalDesainer">
+<div id="halamanHasilFinalDesainer"
+     data-url-upload="{{ url('/desainer/hasil-final/__ID__/unggah') }}"
+     data-url-detail="{{ url('/desainer/hasil-final/__ID__/detail') }}">
 
     {{-- Banner Notifikasi Pojok Kanan Atas: FILE FINAL TERKIRIM sesuai Wireframe 12 --}}
     <div class="ad-notif-stack" aria-live="polite">
-        <div class="ad-notif-float sukses" id="bannerFileFinalTerkirim" role="status" hidden>
+        <div class="ad-notif-float sukses" id="bannerFileFinalTerkirim" role="status" @if (empty($noFinalTerkirim)) hidden @endif>
             <span class="ad-notif-ik"><i class="fa-solid fa-check"></i></span>
             <div class="ad-notif-teks">
                 <strong>FILE FINAL TERKIRIM</strong>
-                <p id="teksBannerFinalTerkirim">File final terupload &amp; notifikasi unduh dikirim ke klien</p>
+                <p id="teksBannerFinalTerkirim">
+                    @if (!empty($noFinalTerkirim))
+                        File final {{ $noFinalTerkirim }} terupload &amp; notifikasi unduh dikirim ke klien.
+                    @else
+                        File final terupload &amp; notifikasi unduh dikirim ke klien
+                    @endif
+                </p>
             </div>
             <button type="button" class="ad-notif-x" id="btnTutupBannerFinal" aria-label="Tutup notifikasi">
                 <i class="fa-solid fa-xmark"></i>
@@ -160,6 +108,7 @@
                 <tbody>
                     @foreach ($daftarHasilFinal as $item)
                         <tr class="{{ $item['terlambat'] ? 'lewat' : '' }}"
+                            data-id="{{ $item['id'] }}"
                             data-no="{{ $item['no_pesanan'] }}"
                             data-layanan="{{ $item['layanan'] }}"
                             data-proyek="{{ $item['nama_proyek'] }}"
@@ -169,7 +118,8 @@
                             data-status="{{ $item['status'] }}"
                             data-disetujui="{{ $item['disetujui'] ? '1' : '0' }}"
                             data-lunas="{{ $item['bayar_lunas'] ? '1' : '0' }}"
-                            data-ket-syarat="{{ $item['ket_syarat'] }}">
+                            data-ket-syarat="{{ $item['ket_syarat'] }}"
+                            data-catatan-final="{{ $item['catatan_final'] ?? '' }}">
                             <td>
                                 <strong style="font-variant-numeric:tabular-nums;">{{ $item['no_pesanan'] }}</strong>
                             </td>
@@ -209,6 +159,13 @@
                                         <i class="fa-solid fa-cloud-arrow-up"></i>
                                         <span>{{ $item['status'] === 'SELESAI' ? 'Upload Ulang Final' : 'Upload Hasil Final' }}</span>
                                     </button>
+                                    @if (!empty($item['ada_file_final']))
+                                        <a href="{{ route('desainer.hasil-final.unduh', $item['id']) }}"
+                                           class="ad-btn garis kecil" title="Unduh File Final Terunggah">
+                                            <i class="fa-solid fa-download"></i>
+                                            <span>Unduh</span>
+                                        </a>
+                                    @endif
                                 </div>
                             </td>
                         </tr>
@@ -226,6 +183,7 @@
     {{-- ==================== MODAL: Upload FILE FINAL (No Pesanan) (S3-3-b) ==================== --}}
     <dialog class="ad-dlg" id="dlgUploadFinal" aria-labelledby="judulDlgUploadFinal">
         <form id="formUploadFinal" action="#" method="POST" enctype="multipart/form-data" novalidate>
+            @csrf
             <div class="ad-dlg-kepala">
                 <h2 id="judulDlgUploadFinal">Upload FILE FINAL (<span id="fnNo">-</span>)</h2>
                 <button type="button" class="ad-tutup" data-tutup-dlg-final="dlgUploadFinal" aria-label="Tutup">
@@ -264,20 +222,13 @@
 
                 {{-- Area Upload File Final Tanpa Kompresi --}}
                 <div class="ad-field">
-                    <div style="display:flex;align-items:center;justify-content:space-between;gap:.5rem;margin-bottom:.4rem;flex-wrap:wrap;">
-                        <label style="margin:0;">Upload File Final (Tanpa Kompresi — Maks. 2 GB)</label>
-                        <button type="button" class="ad-btn garis kecil" id="btnSimulasiFileBesar"
-                                title="Tambahkan sampel file besar dummy (.blend & .obj) untuk uji cepat">
-                            <i class="fa-solid fa-cube"></i>
-                            <span>+ Simulasi File Besar (.blend / .obj)</span>
-                        </button>
-                    </div>
+                    <label>Upload File Final (Tanpa Kompresi — Maks. 2 GB)</label>
                     <label class="ad-unggah" id="zonaUnggahFinal">
                         <i class="fa-solid fa-cloud-arrow-up"></i>
                         <span id="labelZonaFinal">Klik atau seret file final tanpa kompresi ke sini</span>
-                        <small>Format didukung: .OBJ, .BLEND, .PSD, .AI, .ZIP, .RAR, .GLB, .PNG (Maks. 2 GB)</small>
+                        <small>Format didukung: .OBJ, .FBX, .BLEND, .GLB, .PSD, .AI, .ZIP, .RAR, .PNG, .PDF (Maks. 2 GB)</small>
                         <input type="file" id="inputFileFinal" name="file_final[]" multiple
-                               accept=".obj,.blend,.psd,.ai,.zip,.rar,.glb,.png,.jpg,.jpeg" class="ad-sr">
+                               accept=".obj,.fbx,.blend,.glb,.gltf,.stl,.psd,.ai,.eps,.svg,.zip,.rar,.7z,.png,.jpg,.jpeg,.webp,.pdf" class="ad-sr">
                     </label>
                 </div>
 

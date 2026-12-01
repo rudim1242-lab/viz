@@ -3,293 +3,274 @@
 namespace App\Http\Controllers;
 
 use App\Models\MdesainerPesanan;
-use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
-use Illuminate\Support\Facades\Schema;
 
 /**
- * Controller Modul Mengerjakan Pesanan (Desainer)
- * - S3-1-a : Melihat Daftar Pesanan Ditugaskan & Filter Status
- * - S3-1-b : Melihat Detail Pesanan & Brief Klien
- * - S3-2-a : Mengunduh File Referensi Pesanan
- * - S3-3-a : Memperbarui Progres & Mengunggah Draf Hasil Awal
- * - S3-4-a : Mengunggah Hasil Revisi Pesanan
- * - S3-6-b : Deteksi & Peringatan Deadline Terlewat
+ * Controller Modul #6 & #12 — Mengerjakan Pesanan & Mengunggah Hasil Final (Role Desainer)
+ * - S3-1-a : Melihat Daftar Tugas Ditugaskan
+ * - S3-1-b : Melihat Detail Tugas & Brief Klien + Unduh Referensi
+ * - S3-2-a : Memperbarui Status Pengerjaan + Riwayat Status
+ * - S3-3-a : Mengunggah Hasil Awal ke public/uploads/hasil_desain/
+ * - S3-3-b : Mengunggah File Master Hasil Final ke public/uploads/hasil_desain/
+ * - S3-6-b : Peringatan Deadline Otomatis
  */
 class CdesainerPesanan extends Controller
 {
-    /**
-     * Ambil ID desainer aktif (fallback 1 saat pratinjau tanpa login).
-     */
-    private function idDesainerAktif()
+    private function idDesainerLogin(): int
     {
-        return Auth::id() ?? 1;
+        return (int) Auth::id();
     }
 
     /**
-     * Catat log perubahan ke tabel riwayat_status jika tabel tersedia.
-     */
-    private function catatRiwayatStatus(int $idPesanan, string $statusBaru, string $keterangan): void
-    {
-        if (Schema::hasTable('riwayat_status')) {
-            DB::table('riwayat_status')->insert([
-                'id_pesanan'  => $idPesanan,
-                'aktor'       => 'Desainer',
-                'status'      => $statusBaru,
-                'keterangan'  => $keterangan,
-                'created_at'  => now(),
-                'updated_at'  => now(),
-            ]);
-        }
-    }
-
-    /**
-     * S3-1-a & S3-6-b: Halaman utama daftar pesanan yang ditugaskan ke desainer.
+     * S3-1-a & S3-6-b: Halaman daftar tugas pesanan milik desainer login.
      */
     public function index(Request $request)
     {
-        $judul = 'Pesanan Saya';
-        $idDesainer = $this->idDesainerAktif();
+        $judul = 'Tugas Saya';
+        $idDesainer = $this->idDesainerLogin();
+        $mdesainer = new MdesainerPesanan();
 
-        $daftarPesanan = collect();
-        $ringkasan = [
-            'semua'      => 0,
-            'antrean'    => 0,
-            'dikerjakan' => 0,
-            'revisi'     => 0,
-            'terlambat'  => 0,
-        ];
+        $profilNav = $mdesainer->ambilProfilDesainer($idDesainer);
+        $daftarTugasDesainer = $mdesainer->ambilDaftarTugas(
+            $idDesainer,
+            $request->query('cari'),
+            $request->query('status')
+        );
 
-        if (Schema::hasTable('pesanan')) {
-            $semuaPesanan = MdesainerPesanan::where('id_desainer', $idDesainer)->get();
-
-            // S3-6-b: Sinkronisasi otomatis status Terlambat jika Waktu_Sekarang > Deadline
-            foreach ($semuaPesanan as $item) {
-                if ($item->isTerlambat() && $item->status_pesanan !== 'Terlambat') {
-                    $item->update(['status_pesanan' => 'Terlambat']);
-                    $this->catatRiwayatStatus(
-                        $item->id,
-                        'Terlambat',
-                        'Sistem mendeteksi pesanan melewati batas waktu (deadline).'
-                    );
-                }
-            }
-
-            // Hitung kartu ringkasan status
-            $ringkasan['semua']      = $semuaPesanan->count();
-            $ringkasan['antrean']    = $semuaPesanan->where('status_pesanan', 'Antrean')->count();
-            $ringkasan['dikerjakan'] = $semuaPesanan->where('status_pesanan', 'Dikerjakan')->count();
-            $ringkasan['revisi']     = $semuaPesanan->where('status_pesanan', 'Revisi')->count();
-            $ringkasan['terlambat']  = $semuaPesanan->where('status_pesanan', 'Terlambat')->count();
-
-            // Query daftar pesanan dengan join layanan & klien (Query Builder Praktek 13)
-            $query = DB::table('pesanan')
-                ->leftJoin('layanan', 'pesanan.id_layanan', '=', 'layanan.id')
-                ->leftJoin('users', 'pesanan.id_klien', '=', 'users.id')
-                ->select(
-                    'pesanan.*',
-                    'layanan.nama_layanan',
-                    'layanan.kategori as kategori_layanan',
-                    'users.name as nama_klien'
-                )
-                ->where('pesanan.id_desainer', $idDesainer);
-
-            // Filter berdasarkan kartu status yang diklik
-            if ($request->filled('status') && $request->query('status') !== 'semua') {
-                $query->where('pesanan.status_pesanan', ucfirst($request->query('status')));
-            }
-
-            // Pencarian berdasarkan No. Pesanan atau Judul
-            if ($request->filled('cari')) {
-                $cari = $request->query('cari');
-                $query->where(function ($q) use ($cari) {
-                    $q->where('pesanan.no_pesanan', 'like', '%' . $cari . '%')
-                        ->orWhere('pesanan.judul_pesanan', 'like', '%' . $cari . '%');
-                });
-            }
-
-            $daftarPesanan = $query->orderBy('pesanan.deadline', 'asc')->get();
-        }
-
-        return view('desainer.pesanan.index', compact('judul', 'daftarPesanan', 'ringkasan'));
+        return view('desainer.tugas', compact('judul', 'profilNav', 'daftarTugasDesainer'));
     }
 
     /**
-     * S3-1-b: Tampilkan detail pesanan, brief, dan riwayat status.
+     * S3-1-b: Halaman detail tugas pesanan & brief milik desainer login.
      */
-    public function show($id)
+    public function detail($id)
     {
-        $judul = 'Detail Pengerjaan Pesanan';
-        $idDesainer = $this->idDesainerAktif();
+        $judul = 'Detail Tugas Pesanan';
+        $idDesainer = $this->idDesainerLogin();
+        $mdesainer = new MdesainerPesanan();
 
-        $pesanan = DB::table('pesanan')
-            ->leftJoin('layanan', 'pesanan.id_layanan', '=', 'layanan.id')
-            ->leftJoin('users', 'pesanan.id_klien', '=', 'users.id')
-            ->select(
-                'pesanan.*',
-                'layanan.nama_layanan',
-                'layanan.kategori as kategori_layanan',
-                'users.name as nama_klien',
-                'users.email as email_klien'
-            )
-            ->where('pesanan.id', $id)
-            ->where('pesanan.id_desainer', $idDesainer)
-            ->first();
+        $profilNav = $mdesainer->ambilProfilDesainer($idDesainer);
+        $tugas = $mdesainer->ambilDetailTugas($idDesainer, (int) $id);
 
-        if (!$pesanan) {
-            return redirect()->route('desainer.pesanan')->with('status', [
-                'judul' => 'Tidak Ditemukan',
-                'pesan' => 'Data pesanan tidak ditemukan atau bukan tanggung jawab Anda.',
-                'icon'  => 'error',
-            ]);
-        }
-
-        // Cek peringatan deadline (S3-6-b)
-        $isTerlambat = false;
-        if (!empty($pesanan->deadline) && !in_array($pesanan->status_pesanan, ['Selesai', 'Dibatalkan'], true)) {
-            $isTerlambat = Carbon::now()->greaterThan(Carbon::parse($pesanan->deadline));
-        }
-
-        $riwayatStatus = collect();
-        if (Schema::hasTable('riwayat_status')) {
-            $riwayatStatus = DB::table('riwayat_status')
-                ->where('id_pesanan', $id)
-                ->orderBy('created_at', 'desc')
-                ->get();
-        }
-
-        return view('desainer.pesanan.detail', compact('judul', 'pesanan', 'riwayatStatus', 'isTerlambat'));
-    }
-
-    /**
-     * S3-2-a: Mengunduh file referensi dari klien.
-     */
-    public function downloadReferensi($id)
-    {
-        $pesanan = MdesainerPesanan::where('id', $id)
-            ->where('id_desainer', $this->idDesainerAktif())
-            ->firstOrFail();
-
-        if (empty($pesanan->file_referensi) || !File::exists(public_path($pesanan->file_referensi))) {
-            return back()->with('status', [
-                'judul' => 'File Kosong',
-                'pesan' => 'File referensi tidak tersedia atau telah dihapus.',
+        if (!$tugas) {
+            return redirect()->route('desainer.tugas')->with('status', [
+                'judul' => 'Akses Ditolak / Tidak Ditemukan',
+                'pesan' => 'Pesanan tidak ditemukan atau bukan merupakan tugas yang ditugaskan kepada Anda.',
                 'icon'  => 'warning',
             ]);
         }
 
-        // Jika status masih Antrean, otomatis ubah ke Dikerjakan saat desainer mulai mengunduh referensi
-        if ($pesanan->status_pesanan === 'Antrean') {
-            $pesanan->update([
-                'status_pesanan' => 'Dikerjakan',
-                'progres'        => max($pesanan->progres, 10),
+        return view('desainer.tugas-detail', compact('judul', 'profilNav', 'tugas'));
+    }
+
+    /**
+     * S3-1-b: Unduh file referensi milik klien (verifikasi kepemilikan desainer).
+     */
+    public function downloadReferensi($id)
+    {
+        $idDesainer = $this->idDesainerLogin();
+        $mdesainer = new MdesainerPesanan();
+        $pesanan = $mdesainer->cariMilikDesainer($idDesainer, (int) $id);
+
+        if (!$pesanan) {
+            return redirect()->route('desainer.tugas')->with('status', [
+                'judul' => 'Akses Ditolak',
+                'pesan' => 'Anda tidak memiliki akses untuk mengunduh referensi pesanan ini.',
+                'icon'  => 'warning',
             ]);
-            $this->catatRiwayatStatus(
-                $pesanan->id,
-                'Dikerjakan',
-                'Desainer mengunduh file referensi dan mulai mengerjakan pesanan.'
-            );
+        }
+
+        if (empty($pesanan->file_referensi) || !File::exists(public_path($pesanan->file_referensi))) {
+            return back()->with('status', [
+                'judul' => 'File Tidak Tersedia',
+                'pesan' => 'File referensi tidak ditemukan di server.',
+                'icon'  => 'warning',
+            ]);
         }
 
         return response()->download(public_path($pesanan->file_referensi));
     }
 
     /**
-     * S3-3-a & S3-4-a: Update progres pengerjaan dan unggah draf hasil awal / revisi.
+     * S3-2-a: Perbarui status pengerjaan pesanan + catat ke riwayat_status_pesanan.
      */
-    public function updateProgres(Request $request, $id)
+    public function updateStatus(Request $request, $id)
     {
-        $pesanan = MdesainerPesanan::where('id', $id)
-            ->where('id_desainer', $this->idDesainerAktif())
-            ->firstOrFail();
-
-        $request->validate([
-            'progres'          => 'required|integer|min:0|max:100',
-            'catatan_desainer' => 'nullable|string|max:500',
-            'file_hasil'       => 'nullable|file|max:2097152', // Maksimal 2 GB sesuai desain Viz3D
+        $validated = $request->validate([
+            'status_baru' => 'required|in:Dikerjakan,Menunggu Tinjauan Klien,Revisi,Selesai',
+            'catatan'     => 'nullable|string|max:500',
         ], [
-            'progres.required'     => 'Persentase progres wajib diisi.',
-            'progres.min'          => 'Progres minimal 0%.',
-            'progres.max'          => 'Progres maksimal 100%.',
-            'catatan_desainer.max' => 'Catatan desainer maksimal 500 karakter.',
-            'file_hasil.max'       => 'Ukuran file hasil maksimal 2 GB.',
+            'status_baru.required' => 'Status pengerjaan baru wajib dipilih.',
+            'status_baru.in'       => 'Status pengerjaan yang dipilih tidak valid.',
+            'catatan.max'          => 'Catatan status maksimal 500 karakter.',
         ]);
 
-        // Wajib unggah file hasil jika progres mencapai 100% dan file sebelumnya belum ada
-        if ((int) $request->progres === 100 && !$request->hasFile('file_hasil') && empty($pesanan->file_hasil_awal)) {
+        $idDesainer = $this->idDesainerLogin();
+        $mdesainer = new MdesainerPesanan();
+        $noPesanan = $mdesainer->perbaruiStatus(
+            $idDesainer,
+            (int) $id,
+            $validated['status_baru'],
+            $validated['catatan'] ?? null
+        );
+
+        if (!$noPesanan) {
+            return redirect()->route('desainer.tugas')->with('status', [
+                'judul' => 'Akses Ditolak',
+                'pesan' => 'Pesanan tidak ditemukan atau bukan milik Anda.',
+                'icon'  => 'warning',
+            ]);
+        }
+
+        return redirect()->route('desainer.tugas.detail', (int) $id)->with('status', [
+            'judul' => 'Status Pengerjaan Diperbarui',
+            'pesan' => "Status pesanan {$noPesanan} berhasil diperbarui menjadi \"{$validated['status_baru']}\".",
+            'icon'  => 'success',
+        ]);
+    }
+
+    /**
+     * S3-3-a: Unggah file hasil awal/preview ke public/uploads/hasil_desain/ + simpan ke MySQL.
+     */
+    public function uploadHasilAwal(Request $request, $id)
+    {
+        $validated = $request->validate([
+            'file_hasil_awal' => 'required|file|max:51200',
+            'note'            => 'nullable|string|max:1000',
+        ], [
+            'file_hasil_awal.required' => 'File hasil awal wajib dipilih sebelum dikirim.',
+            'file_hasil_awal.max'      => 'Ukuran file hasil awal maksimal 50 MB.',
+            'note.max'                 => 'Catatan pengerjaan maksimal 1000 karakter.',
+        ]);
+
+        $idDesainer = $this->idDesainerLogin();
+        $mdesainer = new MdesainerPesanan();
+        $pesanan = $mdesainer->cariMilikDesainer($idDesainer, (int) $id);
+
+        if (!$pesanan) {
+            return redirect()->route('desainer.tugas')->with('status', [
+                'judul' => 'Akses Ditolak',
+                'pesan' => 'Pesanan tidak ditemukan atau bukan milik Anda.',
+                'icon'  => 'warning',
+            ]);
+        }
+
+        $file = $request->file('file_hasil_awal');
+        $ekstensi = strtolower($file->getClientOriginalExtension());
+        $ekstensiValid = ['png', 'jpg', 'jpeg', 'webp', 'pdf', 'glb', 'gltf', 'zip', 'rar'];
+
+        if (!in_array($ekstensi, $ekstensiValid, true)) {
             return back()
-                ->withErrors(['file_hasil' => 'Unggah file draf hasil terlebih dahulu sebelum menyelesaikan progres 100%.'])
+                ->withErrors(['file_hasil_awal' => 'Format file hasil awal harus PNG, JPG, WEBP, PDF, GLB, GLTF, ZIP, atau RAR.'])
                 ->withInput();
         }
 
-        $dataUpdate = [
-            'progres'          => (int) $request->progres,
-            'catatan_desainer' => $request->catatan_desainer,
-        ];
+        $folderTujuan = public_path('uploads/hasil_desain');
+        if (!File::isDirectory($folderTujuan)) {
+            File::makeDirectory($folderTujuan, 0755, true);
+        }
 
-        $isRevisi = ($pesanan->status_pesanan === 'Revisi');
+        $namaFile = 'awal_' . $pesanan->no_pesanan . '_' . date('YmdHis') . '_' . uniqid() . '.' . $ekstensi;
+        $file->move($folderTujuan, $namaFile);
+        $pathRelatif = 'uploads/hasil_desain/' . $namaFile;
 
-        // Proses upload file hasil jika desainer melampirkan file
-        if ($request->hasFile('file_hasil')) {
-            $file = $request->file('file_hasil');
-            $ekstensi = strtolower($file->getClientOriginalExtension());
-            $ekstensiDiizinkan = ['png', 'jpg', 'jpeg', 'webp', 'svg', 'pdf', 'zip', 'rar', 'glb', 'gltf', 'blend', 'obj', 'fbx', 'psd', 'ai'];
+        // Hapus file hasil awal lama bila diganti
+        if (!empty($pesanan->file_hasil_awal ?? null) && File::exists(public_path($pesanan->file_hasil_awal))) {
+            File::delete(public_path($pesanan->file_hasil_awal));
+        }
 
-            if (!in_array($ekstensi, $ekstensiDiizinkan, true)) {
+        $mdesainer->simpanHasilAwal($idDesainer, (int) $id, $pathRelatif, $validated['note'] ?? null);
+
+        return redirect()->route('desainer.tugas.detail', (int) $id)->with('status', [
+            'judul' => 'Hasil Awal Terkirim',
+            'pesan' => "File hasil awal pesanan {$pesanan->no_pesanan} berhasil diunggah ke server untuk ditinjau klien.",
+            'icon'  => 'success',
+        ]);
+    }
+
+    /**
+     * S3-3-b: Halaman daftar pesanan Hasil Final milik desainer login.
+     */
+    public function hasilFinal(Request $request)
+    {
+        $judul = 'Hasil Final';
+        $idDesainer = $this->idDesainerLogin();
+        $mdesainer = new MdesainerPesanan();
+
+        $profilNav = $mdesainer->ambilProfilDesainer($idDesainer);
+        $daftarHasilFinal = $mdesainer->ambilDaftarHasilFinal($idDesainer);
+
+        return view('desainer.hasil-final', compact('judul', 'profilNav', 'daftarHasilFinal'));
+    }
+
+    /**
+     * S3-3-b: Unggah file master hasil final ke public/uploads/hasil_desain/ + ubah status menjadi SELESAI.
+     */
+    public function uploadHasilFinal(Request $request, $id)
+    {
+        $validated = $request->validate([
+            'file_final'    => 'required|array|min:1',
+            'file_final.*'  => 'required|file|max:2097152',
+            'catatan_final' => 'nullable|string|max:1000',
+        ], [
+            'file_final.required'   => 'Minimal satu file master hasil final wajib diunggah.',
+            'file_final.*.required' => 'Berkas hasil final tidak valid.',
+            'file_final.*.max'      => 'Ukuran per file hasil final maksimal 2 GB.',
+            'catatan_final.max'     => 'Catatan penyerahan maksimal 1000 karakter.',
+        ]);
+
+        $idDesainer = $this->idDesainerLogin();
+        $mdesainer = new MdesainerPesanan();
+        $pesanan = $mdesainer->cariMilikDesainer($idDesainer, (int) $id);
+
+        if (!$pesanan) {
+            return redirect()->route('desainer.hasil-final')->with('status', [
+                'judul' => 'Akses Ditolak',
+                'pesan' => 'Pesanan tidak ditemukan atau bukan tanggung jawab Anda.',
+                'icon'  => 'warning',
+            ]);
+        }
+
+        if ($pesanan->status_bayar !== 'Lunas') {
+            return redirect()->route('desainer.hasil-final')->with('status', [
+                'judul' => 'Unggah Hasil Final Ditolak',
+                'pesan' => "Pesanan {$pesanan->no_pesanan} belum terverifikasi Lunas.",
+                'icon'  => 'warning',
+            ]);
+        }
+
+        $ekstensiValid = ['obj', 'blend', 'psd', 'ai', 'zip', 'rar', 'glb', 'gltf', 'png', 'jpg', 'jpeg', 'webp', 'pdf'];
+        $files = $request->file('file_final', []);
+
+        foreach ($files as $f) {
+            $ext = strtolower($f->getClientOriginalExtension());
+            if (!in_array($ext, $ekstensiValid, true)) {
                 return back()
-                    ->withErrors(['file_hasil' => 'Format file hasil tidak didukung.'])
+                    ->withErrors(['file_final' => 'Format file "' . $f->getClientOriginalName() . '" tidak didukung. Gunakan .OBJ, .BLEND, .PSD, .AI, .ZIP, .RAR, .GLB, .PNG, atau .PDF.'])
                     ->withInput();
             }
-
-            $namaFile = $pesanan->no_pesanan . '_' . date('YmdHis') . '.' . $ekstensi;
-            $folderTujuan = public_path('uploads/hasil_pesanan');
-
-            if (!File::isDirectory($folderTujuan)) {
-                File::makeDirectory($folderTujuan, 0755, true);
-            }
-
-            $file->move($folderTujuan, $namaFile);
-            $pathRelatif = 'uploads/hasil_pesanan/' . $namaFile;
-
-            if ($isRevisi) {
-                if (!empty($pesanan->file_hasil_revisi) && File::exists(public_path($pesanan->file_hasil_revisi))) {
-                    File::delete(public_path($pesanan->file_hasil_revisi));
-                }
-                $dataUpdate['file_hasil_revisi'] = $pathRelatif;
-            } else {
-                if (!empty($pesanan->file_hasil_awal) && File::exists(public_path($pesanan->file_hasil_awal))) {
-                    File::delete(public_path($pesanan->file_hasil_awal));
-                }
-                $dataUpdate['file_hasil_awal'] = $pathRelatif;
-            }
         }
 
-        // Penentuan perubahan status pesanan berdasarkan progres
-        if ((int) $request->progres === 100) {
-            $dataUpdate['status_pesanan'] = 'Menunggu Review';
-            $keteranganLog = $isRevisi
-                ? 'Desainer mengunggah hasil revisi (100%) dan menunggu tinjauan klien.'
-                : 'Desainer mengunggah draf hasil awal (100%) dan menunggu tinjauan klien.';
-        } else {
-            if ($pesanan->status_pesanan === 'Antrean') {
-                $dataUpdate['status_pesanan'] = 'Dikerjakan';
-            }
-            $keteranganLog = 'Desainer memperbarui progres pengerjaan menjadi ' . $request->progres . '%.';
+        $folderTujuan = public_path('uploads/hasil_desain');
+        if (!File::isDirectory($folderTujuan)) {
+            File::makeDirectory($folderTujuan, 0755, true);
         }
 
-        $pesanan->update($dataUpdate);
-        $this->catatRiwayatStatus(
-            $pesanan->id,
-            $dataUpdate['status_pesanan'] ?? $pesanan->status_pesanan,
-            $keteranganLog
-        );
+        $daftarPath = [];
+        foreach ($files as $f) {
+            $ext = strtolower($f->getClientOriginalExtension());
+            $namaFile = 'final_' . $pesanan->no_pesanan . '_' . date('YmdHis') . '_' . uniqid() . '.' . $ext;
+            $f->move($folderTujuan, $namaFile);
+            $daftarPath[] = 'uploads/hasil_desain/' . $namaFile;
+        }
 
-        return redirect()->route('desainer.pesanan.detail', $pesanan->id)->with('status', [
-            'judul' => 'Berhasil',
-            'pesan' => 'Progres pengerjaan dan file hasil berhasil diperbarui.',
+        $mdesainer->simpanHasilFinal($idDesainer, (int) $id, $daftarPath, $validated['catatan_final'] ?? null);
+
+        return redirect()->route('desainer.hasil-final')->with('status', [
+            'judul' => 'File Final Terkirim',
+            'pesan' => "File master hasil final untuk pesanan {$pesanan->no_pesanan} berhasil diunggah. Status pesanan kini SELESAI.",
             'icon'  => 'success',
         ]);
     }

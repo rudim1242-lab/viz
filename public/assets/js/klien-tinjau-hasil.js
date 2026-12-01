@@ -1,8 +1,8 @@
 /* ==========================================================================
-   Viz3D — Modul #7: Meninjau Hasil & Mengajukan Revisi (Wireframe 7, Vanilla JS)
-   - S4-3-d : Meninjau Hasil Awal (Ganti pratinjau, Layar Penuh, Setujui Hasil)
-   - S4-7-a : Mengajukan Revisi (Validasi catatan & JPG/PNG/PDF, Preview, Kuota -1)
-   - S4-9-a : Mengisi Ulang Kuota Revisi (Otomatis saat kuota 0, Paket Biasa/Extra)
+   Viz3D — Modul #7: Meninjau Hasil & Mengajukan Revisi (Terhubung 100% ke MySQL)
+   - S4-3-d : Meninjau Hasil Awal, Layar Penuh, & Setujui Hasil -> PUT /pesanan/tinjau-hasil/{id}/setujui
+   - S4-7-a : Mengajukan Revisi -> POST /pesanan/tinjau-hasil/{id}/revisi
+   - S4-9-a : Mengisi Ulang Kuota Revisi -> POST /pesanan/tinjau-hasil/{id}/isi-ulang-kuota
    ========================================================================== */
 (function () {
     'use strict';
@@ -10,8 +10,10 @@
     const root = document.getElementById('halamanTinjauHasil');
     if (!root) return;
 
-    let sisaKuota = Number(root.dataset.kuota) || 0;
-    let sudahDisetujui = false;
+    const sisaKuota = Number(root.dataset.kuota) || 0;
+    const sudahDisetujui = root.dataset.sudahDisetujui === '1';
+    const bukaModalKuotaOtomatis = root.dataset.bukaModalKuota === '1';
+
     let fileLampiran = null;
     let urlLampiran = null;
 
@@ -19,17 +21,7 @@
     const kotakUtama = document.getElementById('kotakPreviewUtama');
     const thumbs = [...document.querySelectorAll('#daftarThumbHasil [data-ganti-preview]')];
 
-    const tampilKuotaUtama = document.getElementById('tampilKuotaUtama');
-    const kuotaModalRevisi = document.getElementById('kuotaDiModalRevisi');
-    const kuotaModalTopup = document.getElementById('kuotaDiModalTopup');
     const pesanKuotaHabis = document.getElementById('pesanKuotaHabis');
-
-    const bannerSetuju = document.getElementById('bannerHasilDisetujui');
-    const bannerRevisi = document.getElementById('bannerRevisiDikirim');
-    const bannerBayar = document.getElementById('bannerBayarBerhasil');
-    const bannerSisaKuota = document.getElementById('bannerSisaKuotaRevisi');
-    const teksBannerBayar = document.getElementById('teksBannerBayarKuota');
-
     const modalSetuju = document.getElementById('modalKonfirmasiSetuju');
     const modalRevisi = document.getElementById('modalPengajuanRevisi');
     const modalTopup = document.getElementById('modalIsiUlangKuota');
@@ -40,16 +32,13 @@
     const btnKomplain = document.getElementById('btnKomplainHasil');
     const btnRevisi = document.getElementById('btnAjukanRevisi');
     const btnSetujui = document.getElementById('btnSetujuiHasil');
-    const teksKeputusan = document.getElementById('teksKeputusanKlien');
 
     const zonaLampiran = document.getElementById('zonaLampiranRevisi');
     const inputLampiran = document.getElementById('inputLampiranRevisi');
     const labelLampiran = document.getElementById('labelLampiranRevisi');
     const btnPreviewLampiran = document.getElementById('btnPreviewLampiranRevisi');
-
     const totalBayarKuota = document.getElementById('totalBayarKuota');
 
-    /* ---------------- Utilitas ---------------- */
     function formatRupiah(angka) {
         return 'Rp ' + Number(angka || 0).toLocaleString('id-ID');
     }
@@ -66,23 +55,6 @@
         else dlg.removeAttribute('open');
     }
 
-    function sinkronKuota() {
-        tampilKuotaUtama.textContent = sisaKuota;
-        kuotaModalRevisi.textContent = sisaKuota;
-        kuotaModalTopup.textContent = sisaKuota;
-    }
-
-    function tampilkanBanner(bannerEl) {
-        [bannerSetuju, bannerRevisi, bannerBayar].forEach((b) => {
-            if (b) b.hidden = true;
-        });
-        if (bannerEl) {
-            bannerEl.hidden = false;
-            window.scrollTo({ top: 0, behavior: 'smooth' });
-        }
-    }
-
-    // Tutup modal (tombol Batal / ikon X / klik backdrop)
     document.querySelectorAll('.dlg-publik').forEach((dlg) => {
         dlg.querySelectorAll('[data-tutup-modal]').forEach((btn) => {
             btn.addEventListener('click', () => tutupDialog(dlg));
@@ -92,7 +64,6 @@
         });
     });
 
-    // Tutup banner notifikasi (ikon X)
     document.querySelectorAll('[data-tutup-banner]').forEach((btn) => {
         btn.addEventListener('click', () => {
             const banner = btn.closest('.th-banner');
@@ -103,6 +74,7 @@
     /* ---------------- 1. Pratinjau Gambar Utama & Thumbnail Pendukung (S4-3-d) ---------------- */
     thumbs.forEach((btn) => {
         btn.addEventListener('click', () => {
+            if (!gambarUtama) return;
             gambarUtama.src = btn.dataset.gantiPreview;
             gambarUtama.alt = btn.dataset.judulPreview || 'Pratinjau Hasil Awal';
             thumbs.forEach((t) => t.classList.toggle('aktif', t === btn));
@@ -110,6 +82,7 @@
     });
 
     document.getElementById('btnLayarPenuhHasil')?.addEventListener('click', () => {
+        if (!kotakUtama) return;
         if (!document.fullscreenElement && kotakUtama.requestFullscreen) {
             kotakUtama.requestFullscreen().catch(() => {});
         } else if (document.exitFullscreen) {
@@ -117,36 +90,14 @@
         }
     });
 
-    /* ---------------- 2. Simulasi Kuota 0 (untuk pengujian cepat S4-9-a) ---------------- */
-    document.getElementById('btnSimulasiKuotaHabis')?.addEventListener('click', () => {
-        sisaKuota = 0;
-        sinkronKuota();
-        Swal.fire({
-            toast: true, position: 'top-end', timer: 2500, showConfirmButton: false,
-            icon: 'info', title: 'Simulasi aktif: Sisa Kuota Revisi diset ke 0.'
-        });
-    });
-
-    /* ---------------- 3. Keputusan Klien: Setujui Hasil (S4-3-d) ---------------- */
-    btnSetujui.addEventListener('click', () => {
+    /* ---------------- 2. Keputusan Klien: Setujui Hasil (S4-3-d -> Form PUT MySQL) ---------------- */
+    btnSetujui?.addEventListener('click', () => {
         if (sudahDisetujui) return;
         bukaDialog(modalSetuju);
     });
 
-    document.getElementById('btnYaSetujuiHasil').addEventListener('click', () => {
-        sudahDisetujui = true;
-        tutupDialog(modalSetuju);
-
-        btnSetujui.disabled = true;
-        btnRevisi.disabled = true;
-        btnSetujui.textContent = 'Sudah Disetujui';
-        teksKeputusan.textContent = 'Hasil awal telah disetujui. Desainer sedang menyiapkan file final tanpa kompresi untuk Anda unduh.';
-
-        tampilkanBanner(bannerSetuju);
-    });
-
-    /* ---------------- 4. Tombol Komplain (Info Modul Komplain) ---------------- */
-    btnKomplain.addEventListener('click', () => {
+    /* ---------------- 3. Tombol Komplain ---------------- */
+    btnKomplain?.addEventListener('click', () => {
         Swal.fire({
             icon: 'info',
             title: 'Pengajuan Komplain',
@@ -155,42 +106,42 @@
         });
     });
 
-    /* ---------------- 5. Ajukan Revisi & Pengalihan Otomatis ke Isi Ulang Kuota (S4-7-a) ---------------- */
+    /* ---------------- 4. Ajukan Revisi & Isi Ulang Kuota (S4-7-a & S4-9-a -> MySQL) ---------------- */
+    function perbaruiTotalKuota() {
+        if (!formTopup || !totalBayarKuota) return;
+        const terpilih = formTopup.querySelector('input[name="paket_kuota"]:checked');
+        const harga = terpilih ? Number(terpilih.dataset.harga) : 0;
+        totalBayarKuota.textContent = formatRupiah(harga);
+    }
+
     function bukaModalTopup(karenaHabis) {
-        sinkronKuota();
-        pesanKuotaHabis.hidden = !karenaHabis;
+        if (pesanKuotaHabis) pesanKuotaHabis.hidden = !karenaHabis;
         perbaruiTotalKuota();
         bukaDialog(modalTopup);
     }
 
-    btnRevisi.addEventListener('click', () => {
+    btnRevisi?.addEventListener('click', () => {
         if (sudahDisetujui) return;
-
         if (sisaKuota <= 0) {
             bukaModalTopup(true);
             return;
         }
-
-        sinkronKuota();
-        formRevisi.reset();
-        resetLampiran();
         bukaDialog(modalRevisi);
     });
 
-    document.getElementById('btnBukaIsiUlangKuota').addEventListener('click', () => {
+    document.getElementById('btnBukaIsiUlangKuota')?.addEventListener('click', () => {
         bukaModalTopup(sisaKuota <= 0);
     });
 
-    // Validasi & Unggah Lampiran Pendukung (JPG/PNG/PDF)
     function resetLampiran() {
         fileLampiran = null;
         if (urlLampiran) {
             URL.revokeObjectURL(urlLampiran);
             urlLampiran = null;
         }
-        inputLampiran.value = '';
-        labelLampiran.textContent = 'Klik atau seret lampiran pendukung ke sini';
-        btnPreviewLampiran.disabled = true;
+        if (inputLampiran) inputLampiran.value = '';
+        if (labelLampiran) labelLampiran.textContent = 'Klik atau seret lampiran pendukung ke sini';
+        if (btnPreviewLampiran) btnPreviewLampiran.disabled = true;
     }
 
     function prosesLampiran(file) {
@@ -221,29 +172,35 @@
         }
 
         fileLampiran = file;
+        if (typeof DataTransfer !== 'undefined' && inputLampiran) {
+            const dt = new DataTransfer();
+            dt.items.add(file);
+            inputLampiran.files = dt.files;
+        }
+
         if (urlLampiran) URL.revokeObjectURL(urlLampiran);
         urlLampiran = URL.createObjectURL(file);
-        labelLampiran.textContent = file.name;
-        btnPreviewLampiran.disabled = false;
+        if (labelLampiran) labelLampiran.textContent = file.name;
+        if (btnPreviewLampiran) btnPreviewLampiran.disabled = false;
     }
 
-    inputLampiran.addEventListener('change', () => {
+    inputLampiran?.addEventListener('change', () => {
         if (inputLampiran.files.length) prosesLampiran(inputLampiran.files[0]);
     });
 
-    ['dragenter', 'dragover'].forEach((ev) => zonaLampiran.addEventListener(ev, (e) => {
+    ['dragenter', 'dragover'].forEach((ev) => zonaLampiran?.addEventListener(ev, (e) => {
         e.preventDefault();
         zonaLampiran.classList.add('seret');
     }));
-    ['dragleave', 'drop'].forEach((ev) => zonaLampiran.addEventListener(ev, (e) => {
+    ['dragleave', 'drop'].forEach((ev) => zonaLampiran?.addEventListener(ev, (e) => {
         e.preventDefault();
         zonaLampiran.classList.remove('seret');
     }));
-    zonaLampiran.addEventListener('drop', (e) => {
+    zonaLampiran?.addEventListener('drop', (e) => {
         if (e.dataTransfer?.files?.length) prosesLampiran(e.dataTransfer.files[0]);
     });
 
-    btnPreviewLampiran.addEventListener('click', () => {
+    btnPreviewLampiran?.addEventListener('click', () => {
         if (!fileLampiran || !urlLampiran) return;
         const isPdf = fileLampiran.name.toLowerCase().endsWith('.pdf');
         Swal.fire({
@@ -255,54 +212,25 @@
         });
     });
 
-    formRevisi.addEventListener('submit', (e) => {
-        e.preventDefault();
-        const catatan = document.getElementById('catatanPerbaikanRevisi').value.trim();
-
+    formRevisi?.addEventListener('submit', (e) => {
+        const catatan = document.getElementById('catatanPerbaikanRevisi')?.value.trim() || '';
         if (!catatan) {
+            e.preventDefault();
             Swal.fire({
                 icon: 'warning',
                 title: 'Catatan Perbaikan Wajib Diisi',
                 text: 'Tuliskan rincian perbaikan yang Anda inginkan sebelum mengirim revisi.',
                 confirmButtonText: 'Mengerti'
             });
-            return;
         }
-
-        sisaKuota = Math.max(0, sisaKuota - 1);
-        sinkronKuota();
-        bannerSisaKuota.textContent = sisaKuota;
-
-        tutupDialog(modalRevisi);
-        tampilkanBanner(bannerRevisi);
     });
 
-    /* ---------------- 6. Isi Ulang Kuota Revisi (S4-9-a) ---------------- */
-    function perbaruiTotalKuota() {
-        const terpilih = formTopup.querySelector('input[name="paket_kuota"]:checked');
-        const harga = terpilih ? Number(terpilih.dataset.harga) : 0;
-        totalBayarKuota.textContent = formatRupiah(harga);
-    }
-
-    formTopup.querySelectorAll('input[name="paket_kuota"]').forEach((r) => {
+    formTopup?.querySelectorAll('input[name="paket_kuota"]').forEach((r) => {
         r.addEventListener('change', perbaruiTotalKuota);
     });
 
-    formTopup.addEventListener('submit', (e) => {
-        e.preventDefault();
-        const terpilih = formTopup.querySelector('input[name="paket_kuota"]:checked');
-        if (!terpilih) return;
-
-        const tambah = Number(terpilih.dataset.tambah) || 0;
-        sisaKuota += tambah;
-        sinkronKuota();
-
-        teksBannerBayar.textContent = `Pembayaran terverifikasi! Kuota revisi pesanan bertambah +${tambah} (Total kuota saat ini: ${sisaKuota}).`;
-        tutupDialog(modalTopup);
-        tampilkanBanner(bannerBayar);
-    });
-
-    // Inisialisasi awal
-    sinkronKuota();
     perbaruiTotalKuota();
+    if (bukaModalKuotaOtomatis) {
+        bukaModalTopup(true);
+    }
 })();

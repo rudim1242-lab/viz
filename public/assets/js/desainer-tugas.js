@@ -186,31 +186,17 @@
             });
         });
 
-        // S3-2-a: Update Status Pengerjaan
-        document.getElementById('formUpdateStatusTugas')?.addEventListener('submit', (e) => {
-            e.preventDefault();
-            const statusBaru = selectStatusBaru.value;
+        // S3-2-a: Update Status Pengerjaan -> kirim nyata ke CdesainerPesanan@updateStatus
+        // (Form memiliki action PUT /desainer/tugas/{id}/status + @csrf + @method('PUT'))
 
-            statusSaatIniEl.value = statusBaru;
-            headerStatusEl.textContent = statusBaru;
-            tambahLogRiwayat(statusBaru, `Desainer memperbarui status pengerjaan menjadi ${statusBaru}.`);
-
-            Swal.fire({
-                toast: true, position: 'top-end', timer: 2800, timerProgressBar: true,
-                showConfirmButton: false, icon: 'success',
-                title: 'Status Pengerjaan Diperbarui',
-                text: `Pesanan ${noPesanan} sekarang berstatus "${statusBaru}".`
-            });
-        });
-
-        // S3-3-a: Unggah Hasil Awal + Progres 0% -> 100% + Preview + Konfirmasi Kirim
+        // S3-3-a: Unggah Hasil Awal + Progres 0% -> 100% + Preview + Konfirmasi Kirim ke MySQL
+        const formUnggah = document.getElementById('formUnggahHasilAwal');
         const zonaUnggah = document.getElementById('zonaUnggahHasilAwal');
         const inputFile = document.getElementById('inputFileHasilAwal');
         const labelFile = document.getElementById('labelFileHasilAwal');
         const btnPreview = document.getElementById('btnPreviewHasilAwal');
         const barProgres = document.getElementById('barProgresUnggah');
         const teksProgres = document.getElementById('teksProgresUnggah');
-        const inputNote = document.getElementById('noteHasilAwal');
 
         const modalPreview = document.getElementById('modalPreviewHasilAwal');
         const wadahMedia = document.getElementById('wadahMediaPreview');
@@ -223,6 +209,13 @@
         function prosesFileUnggahan(file) {
             if (!file) return;
             fileHasil = file;
+
+            if (typeof DataTransfer !== 'undefined') {
+                const dt = new DataTransfer();
+                dt.items.add(file);
+                inputFile.files = dt.files;
+            }
+
             if (urlBlobHasil) URL.revokeObjectURL(urlBlobHasil);
             urlBlobHasil = URL.createObjectURL(file);
 
@@ -246,24 +239,24 @@
             }, 90);
         }
 
-        inputFile.addEventListener('change', () => {
+        inputFile?.addEventListener('change', () => {
             if (inputFile.files.length) prosesFileUnggahan(inputFile.files[0]);
         });
 
-        ['dragenter', 'dragover'].forEach((ev) => zonaUnggah.addEventListener(ev, (e) => {
+        ['dragenter', 'dragover'].forEach((ev) => zonaUnggah?.addEventListener(ev, (e) => {
             e.preventDefault();
             zonaUnggah.classList.add('seret');
         }));
-        ['dragleave', 'drop'].forEach((ev) => zonaUnggah.addEventListener(ev, (e) => {
+        ['dragleave', 'drop'].forEach((ev) => zonaUnggah?.addEventListener(ev, (e) => {
             e.preventDefault();
             zonaUnggah.classList.remove('seret');
         }));
-        zonaUnggah.addEventListener('drop', (e) => {
+        zonaUnggah?.addEventListener('drop', (e) => {
             if (e.dataTransfer?.files?.length) prosesFileUnggahan(e.dataTransfer.files[0]);
         });
 
         // Tombol Preview (mendukung gambar & model 3D .GLB)
-        btnPreview.addEventListener('click', () => {
+        btnPreview?.addEventListener('click', () => {
             if (!fileHasil || !urlBlobHasil) return;
             const namaLower = fileHasil.name.toLowerCase();
 
@@ -279,8 +272,8 @@
             bukaDialog(modalPreview);
         });
 
-        // Submit Kirim Hasil Awal -> Popup Konfirmasi "Kirim Hasil Awal" sesuai Wireframe 6
-        document.getElementById('formUnggahHasilAwal')?.addEventListener('submit', (e) => {
+        // Submit Kirim Hasil Awal -> Popup Konfirmasi "Kirim Hasil Awal" lalu POST nyata ke CdesainerPesanan
+        formUnggah?.addEventListener('submit', (e) => {
             e.preventDefault();
 
             if (!fileHasil) {
@@ -305,23 +298,7 @@
                 reverseButtons: true
             }).then((res) => {
                 if (!res.isConfirmed) return;
-
-                const catatan = inputNote.value.trim();
-                statusSaatIniEl.value = 'Menunggu Tinjauan Klien';
-                headerStatusEl.textContent = 'Menunggu Tinjauan Klien';
-                selectStatusBaru.value = 'Menunggu Tinjauan Klien';
-
-                tambahLogRiwayat(
-                    'Hasil Awal Dikirim',
-                    `File "${fileHasil.name}" dikirim ke klien.` + (catatan ? ` Note: "${catatan}"` : '')
-                );
-
-                Swal.fire({
-                    toast: true, position: 'top-end', timer: 3200, timerProgressBar: true,
-                    showConfirmButton: false, icon: 'success',
-                    title: 'Hasil Awal Terkirim',
-                    text: `Klien telah diberi notifikasi untuk meninjau hasil awal (${noPesanan}).`
-                });
+                formUnggah.submit();
             });
         });
     }

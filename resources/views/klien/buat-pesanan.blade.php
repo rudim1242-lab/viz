@@ -40,7 +40,8 @@
       data-desainer='@json($desainer ?? [])'
       data-metode='@json($metodeBayar)'
       data-kategori-awal="{{ old('kategori', $kategoriAwal ?? 'Desain Grafis') }}"
-      data-no-pesanan-sukses="{{ $suksesPesanan['no_pesanan'] ?? '' }}">
+      data-no-pesanan-sukses="{{ $suksesPesanan['no_pesanan'] ?? '' }}"
+      data-cek-pembayaran-url="{{ route('pesanan.cek-pembayaran') }}">
 
     <div class="od-card">
         {{-- Judul Kartu (Berubah menjadi "Pembayaran" di Langkah 5 sesuai Wireframe 4) --}}
@@ -337,11 +338,10 @@
                     <i class="fa-regular fa-copy"></i> Salin
                 </button>
             </div>
-            @if (!empty($suksesPesanan))
-                <small class="text-secondary d-block mb-1">
-                    Penugasan: <strong>{{ $suksesPesanan['desainer'] }}</strong> ({{ $suksesPesanan['status'] }})
-                </small>
-            @endif
+            <small class="text-secondary d-block mb-1" id="infoPenugasanHasil" @if (empty($suksesPesanan)) hidden @endif>
+                Penugasan: <strong id="namaDesainerHasil">{{ $suksesPesanan['desainer'] ?? '-' }}</strong>
+                (<span id="statusPengerjaanHasil">{{ $suksesPesanan['status'] ?? '-' }}</span>)
+            </small>
             <small class="text-secondary d-block">Simpan nomor ini untuk melacak progres pesanan Anda secara real-time.</small>
         </div>
         <div class="dlg-publik__foot" style="justify-content:flex-start;">
@@ -353,5 +353,16 @@
 @endsection
 
 @push('skrip')
+    @if (config('services.midtrans.enabled', false))
+        @php
+            $midtransClientKey = trim((string) config('services.midtrans.client_key'));
+            $midtransSandbox = !config('services.midtrans.is_production', false)
+                || str_starts_with($midtransClientKey, 'SB-');
+            $snapJsUrl = $midtransSandbox
+                ? 'https://app.sandbox.midtrans.com/snap/snap.js'
+                : 'https://app.midtrans.com/snap/snap.js';
+        @endphp
+        <script src="{{ $snapJsUrl }}" data-client-key="{{ $midtransClientKey }}"></script>
+    @endif
     <script src="{{ asset('assets/js/klien-pesanan.js') }}"></script>
 @endpush

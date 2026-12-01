@@ -14,12 +14,18 @@
         'Dikerjakan'   => 'dikerjakan',
         'Revisi'       => 'revisi',
         'Selesai'      => 'selesai',
+        'Batal'        => 'nonaktif',
         default        => 'menunggu',
     };
 @endphp
 
 @section('konten')
-<div id="halamanAdminPesanan" data-desainer='@json($daftarDesainerTersedia)'>
+<div id="halamanAdminPesanan"
+     data-desainer='@json($daftarDesainerTersedia)'
+     data-url-status="{{ url('/admin/pesanan/__ID__/status') }}"
+     data-url-tugaskan="{{ url('/admin/pesanan/__ID__/tugaskan') }}"
+     data-url-pembayaran="{{ url('/admin/pesanan/__ID__/pembayaran') }}"
+     data-url-batal="{{ url('/admin/pesanan/__ID__/batal') }}">
 
     {{-- Header Halaman sesuai Wireframe 5 --}}
     <div class="ad-judul-halaman">
@@ -106,19 +112,24 @@
                 <tbody id="tbodyPesananAdmin">
                     @foreach ($daftarPesananAdmin as $p)
                         <tr class="{{ $p['lewat'] ? 'lewat' : '' }}"
+                            data-id="{{ $p['id'] }}"
                             data-no="{{ $p['no_pesanan'] }}"
                             data-klien="{{ $p['klien'] }}"
                             data-layanan="{{ $p['layanan'] }}"
                             data-kategori="{{ $p['kategori'] }}"
                             data-proyek="{{ $p['nama_proyek'] }}"
                             data-harga="{{ $formatRupiah($p['harga']) }}"
-                            data-bayar="{{ $p['status_bayar'] }}"
+                            data-bayar="{{ $p['status_bayar_info'] ?? $p['status_bayar'] }}"
+                            data-bayar-raw="{{ $p['status_bayar'] }}"
                             data-deadline="{{ $p['deadline'] }}"
                             data-lewat="{{ $p['lewat'] ? '1' : '0' }}"
                             data-status="{{ $p['status'] }}"
+                            data-id-desainer="{{ $p['id_desainer'] ?? '' }}"
                             data-desainer="{{ $p['desainer'] }}"
                             data-deskripsi="{{ $p['deskripsi'] }}"
                             data-referensi="{{ $p['referensi'] }}"
+                            data-referensi-url="{{ !empty($p['referensi_path']) ? asset($p['referensi_path']) : '' }}"
+                            data-link-referensi="{{ $p['link_referensi'] ?? '' }}"
                             data-riwayat='@json($p['riwayat'])'>
                             <td class="mono" data-label="No. Pesanan">
                                 <strong>{{ $p['no_pesanan'] }}</strong>
@@ -192,7 +203,17 @@
                     </div>
                     <div class="ad-field" style="margin:0;">
                         <label>Status Bayar</label>
-                        <div class="ad-detail-val" id="detStatusBayar">-</div>
+                        <div class="ad-detail-val" style="display:flex;align-items:center;justify-content:space-between;gap:.45rem;flex-wrap:wrap;">
+                            <span id="detStatusBayar">-</span>
+                            <span id="aksiVerifikasiBayar" style="display:inline-flex;gap:.35rem;" hidden>
+                                <button type="button" class="ad-btn gelap kecil" id="btnKonfirmasiLunas" style="min-height:28px;padding:0 .6rem;font-size:.75rem;">
+                                    Konfirmasi Lunas
+                                </button>
+                                <button type="button" class="ad-btn bahaya kecil" id="btnTolakBayar" style="min-height:28px;padding:0 .6rem;font-size:.75rem;">
+                                    Tolak
+                                </button>
+                            </span>
+                        </div>
                     </div>
                 </div>
                 <div class="ad-detail-baris">
@@ -209,11 +230,16 @@
                 </div>
                 <div class="ad-detail-baris">
                     <span class="lbl">File Referensi</span>
-                    <div class="ad-detail-val" style="display:flex;align-items:center;justify-content:space-between;gap:.5rem;">
+                    <div class="ad-detail-val" style="display:flex;align-items:center;justify-content:space-between;gap:.5rem;flex-wrap:wrap;">
                         <span id="detReferensi">-</span>
-                        <button type="button" class="ad-btn garis kecil" id="btnUnduhRefAdmin">
-                            <i class="fa-solid fa-download"></i> Unduh
-                        </button>
+                        <span style="display:inline-flex;gap:.4rem;">
+                            <a href="#" class="ad-btn garis kecil" id="btnLinkRefAdmin" target="_blank" rel="noopener" hidden>
+                                <i class="fa-solid fa-link"></i> Link
+                            </a>
+                            <a href="#" class="ad-btn garis kecil" id="btnUnduhRefAdmin" download hidden>
+                                <i class="fa-solid fa-download"></i> Unduh
+                            </a>
+                        </span>
                     </div>
                 </div>
 
@@ -225,17 +251,39 @@
                 </div>
             </div>
 
-            <div class="ad-dlg-kaki" style="justify-content:flex-start;">
-                <button type="button" class="ad-btn garis" data-tutup-dlg>Batal</button>
-                <button type="button" class="ad-btn garis" id="btnBukaUbahRiwayat">Ubah Status</button>
-                <button type="button" class="ad-btn utama" id="btnBukaTugaskan">Tugaskan / Ubah Desainer</button>
+            <div class="ad-dlg-kaki" style="justify-content:space-between;flex-wrap:wrap;gap:.5rem;">
+                <div style="display:flex;flex-wrap:wrap;gap:.5rem;">
+                    <button type="button" class="ad-btn garis" data-tutup-dlg>Batal</button>
+                    <button type="button" class="ad-btn garis" id="btnBukaUbahRiwayat">Ubah Status</button>
+                    <button type="button" class="ad-btn utama" id="btnBukaTugaskan">Tugaskan / Ubah Desainer</button>
+                </div>
+                <button type="button" class="ad-btn bahaya kecil" id="btnBatalkanPesanan" hidden>
+                    <i class="fa-solid fa-ban"></i> Batalkan / Refund
+                </button>
             </div>
         </div>
     </dialog>
 
+    {{-- Form tersembunyi untuk Verifikasi Pembayaran & Pembatalan/Refund ke MySQL --}}
+    <form id="formVerifikasiBayarAdmin" action="#" method="POST" hidden>
+        @csrf
+        @method('PUT')
+        <input type="hidden" name="aksi_bayar" id="inputAksiBayarAdmin" value="">
+        <input type="hidden" name="catatan" id="inputCatatanBayarAdmin" value="">
+    </form>
+
+    <form id="formBatalPesananAdmin" action="#" method="POST" hidden>
+        @csrf
+        @method('PUT')
+        <input type="hidden" name="alasan_batal" id="inputAlasanBatalAdmin" value="">
+        <input type="hidden" name="refund" id="inputRefundAdmin" value="0">
+    </form>
+
     {{-- ==================== MODAL 2: UBAH RIWAYAT / STATUS (S2-4-a) sesuai Wireframe 5 ==================== --}}
     <dialog class="ad-dlg kecil" id="modalUbahRiwayat" aria-labelledby="judulUbahRiwayat">
         <form id="formUbahRiwayat" action="#" method="POST" novalidate>
+            @csrf
+            @method('PUT')
             <div class="ad-dlg-kepala">
                 <h2 id="judulUbahRiwayat">Ubah Riwayat</h2>
                 <button type="button" class="ad-ikon" data-tutup-dlg aria-label="Tutup">
@@ -280,6 +328,8 @@
     {{-- ==================== MODAL 3: TUGASKAN / UBAH PENUGASAN (S2-1-d) sesuai Wireframe 5 ==================== --}}
     <dialog class="ad-dlg kecil" id="modalTugaskanDesainer" aria-labelledby="judulTugaskanDesainer">
         <form id="formTugaskanDesainer" action="#" method="POST" novalidate>
+            @csrf
+            @method('PUT')
             <div class="ad-dlg-kepala">
                 <h2 id="judulTugaskanDesainer">TUGASKAN / UBAH PENUGASAN</h2>
                 <button type="button" class="ad-ikon" data-tutup-dlg aria-label="Tutup">
@@ -302,7 +352,7 @@
                 </div>
                 <div class="ad-field" style="margin-bottom:0;">
                     <label for="pilihDesainerTugas">Pilih Desainer Tersedia (Sesuai Kategori Keahlian) :</label>
-                    <select id="pilihDesainerTugas" name="desainer" required></select>
+                    <select id="pilihDesainerTugas" name="id_desainer" required></select>
                 </div>
             </div>
 

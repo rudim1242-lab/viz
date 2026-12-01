@@ -18,6 +18,7 @@
         var bannerDeadline = document.getElementById('bannerPeringatanDeadlineFinal');
         var btnTutupDeadline = document.getElementById('btnTutupPeringatanDeadline');
 
+        var urlUploadTemplate = halaman.dataset.urlUpload || '';
         var barisTabel = tabel ? Array.from(tabel.querySelectorAll('tbody tr')) : [];
 
         // Modal Upload FILE FINAL
@@ -26,7 +27,6 @@
         var zonaUnggah = document.getElementById('zonaUnggahFinal');
         var inputFile = document.getElementById('inputFileFinal');
         var labelZona = document.getElementById('labelZonaFinal');
-        var btnSimulasiBesar = document.getElementById('btnSimulasiFileBesar');
         var daftarBerkasEl = document.getElementById('daftarBerkasFinal');
         var cekSimulasiPutus = document.getElementById('cekSimulasiPutus');
         var kotakTerputus = document.getElementById('kotakKoneksiTerputus');
@@ -38,12 +38,21 @@
 
         // State unggah
         var barisAktif = null;
-        var berkasDipilih = []; // [{ nama, ext, ukuranTeks, urlGambar }]
+        var berkasDipilih = []; // [{ file, nama, ext, ukuranTeks, urlGambar }]
         var progres = 0;
         var timerUnggah = null;
         var sedangTerputus = false;
 
-        var regexFormatValid = /\.(obj|blend|psd|ai|zip|rar|glb|png|jpe?g)$/i;
+        var regexFormatValid = /\.(obj|fbx|blend|glb|gltf|stl|psd|ai|eps|svg|zip|rar|7z|png|jpe?g|webp|pdf)$/i;
+
+        function sinkronInputFiles() {
+            if (!inputFile || typeof DataTransfer === 'undefined') return;
+            var dt = new DataTransfer();
+            berkasDipilih.forEach(function (b) {
+                if (b.file) dt.items.add(b.file);
+            });
+            inputFile.files = dt.files;
+        }
 
         // ==================== Notifikasi SweetAlert2 (#9FED72, #FFCB56, #E00000) ====================
         function toastSukses(title) {
@@ -247,6 +256,7 @@
                     var idx = Number(btn.getAttribute('data-hapus-berkas'));
                     var removed = berkasDipilih.splice(idx, 1)[0];
                     if (removed && removed.urlGambar) URL.revokeObjectURL(removed.urlGambar);
+                    sinkronInputFiles();
                     hentikanTimer();
                     sedangTerputus = false;
                     if (kotakTerputus) kotakTerputus.hidden = true;
@@ -314,8 +324,9 @@
             }
 
             arr.forEach(function (f) {
-                var isImg = /\.(png|jpe?g)$/i.test(f.name);
+                var isImg = /\.(png|jpe?g|webp)$/i.test(f.name);
                 berkasDipilih.push({
+                    file: f,
                     nama: f.name,
                     ext: ambilEkstensi(f.name),
                     ukuranTeks: formatUkuran(f.size),
@@ -323,6 +334,7 @@
                 });
             });
 
+            sinkronInputFiles();
             renderDaftarBerkas();
             jalankanProgres(0, true);
         }
@@ -352,19 +364,6 @@
                 if (e.dataTransfer && e.dataTransfer.files) {
                     tambahFileNyata(e.dataTransfer.files);
                 }
-            });
-        }
-
-        // Tombol cepat simulasi file besar tanpa kompresi (.blend + .obj)
-        if (btnSimulasiBesar) {
-            btnSimulasiBesar.addEventListener('click', function () {
-                berkasDipilih = [
-                    { nama: 'Viz3D_MasterScene_Lossless.blend', ext: '.BLEND', ukuranTeks: '865 MB', urlGambar: null },
-                    { nama: 'Viz3D_HighPoly_Mesh.obj', ext: '.OBJ', ukuranTeks: '420 MB', urlGambar: null },
-                    { nama: 'Viz3D_FinalLayer.psd', ext: '.PSD', ukuranTeks: '310 MB', urlGambar: null }
-                ];
-                renderDaftarBerkas();
-                jalankanProgres(0, true);
             });
         }
 
@@ -433,11 +432,18 @@
                 barisAktif = tr;
                 resetModalUpload();
 
+                if (formUpload && urlUploadTemplate && tr.dataset.id) {
+                    formUpload.action = urlUploadTemplate.replace('__ID__', encodeURIComponent(tr.dataset.id));
+                }
+
                 document.getElementById('fnNo').textContent = tr.dataset.no || '-';
                 document.getElementById('fnLayanan').textContent = tr.dataset.layanan || '-';
                 document.getElementById('fnKlien').textContent = tr.dataset.klien || '-';
                 document.getElementById('fnProyek').textContent = tr.dataset.proyek || '-';
                 document.getElementById('fnDeadline').textContent = tr.dataset.deadline || '-';
+                if (inputCatatan && tr.dataset.catatanFinal) {
+                    inputCatatan.value = tr.dataset.catatanFinal;
+                }
 
                 if (dlgUpload) dlgUpload.showModal();
             });
@@ -506,35 +512,8 @@
                         return;
                     }
 
-                    // Perbarui status pesanan menjadi SELESAI
-                    barisAktif.dataset.status = 'SELESAI';
-                    barisAktif.dataset.terlambat = '0';
-                    barisAktif.classList.remove('lewat');
-
-                    var selStatus = barisAktif.querySelector('[data-sel-status-final]');
-                    if (selStatus) {
-                        selStatus.innerHTML = '<span class="ad-lencana selesai">SELESAI</span>';
-                    }
-                    var badgeTelat = barisAktif.querySelector('.ad-badge-telat');
-                    if (badgeTelat && badgeTelat.parentElement) {
-                        badgeTelat.parentElement.remove();
-                    }
-                    var btnAksi = barisAktif.querySelector('[data-buka-upload-final]');
-                    if (btnAksi) {
-                        btnAksi.className = 'ad-btn garis kecil';
-                        btnAksi.innerHTML = '<i class="fa-solid fa-cloud-arrow-up"></i><span>Upload Ulang Final</span>';
-                    }
-
-                    if (bannerTerkirim) {
-                        if (teksBannerTerkirim) {
-                            teksBannerTerkirim.textContent = 'File final ' + noPesanan + ' terupload & notifikasi unduh dikirim ke klien.';
-                        }
-                        bannerTerkirim.hidden = false;
-                    }
-
-                    terapkanFilter();
-                    resetModalUpload();
-                    toastSukses('File final ' + noPesanan + ' terkirim! Status berubah menjadi SELESAI.');
+                    sinkronInputFiles();
+                    formUpload.submit();
                 });
             });
         }

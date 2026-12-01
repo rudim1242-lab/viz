@@ -3,11 +3,18 @@
 use App\Http\Controllers\CadminBot;
 use App\Http\Controllers\CadminKelolaDesainer;
 use App\Http\Controllers\CadminLayanan;
+use App\Http\Controllers\CadminPesanan;
 use App\Http\Controllers\CadminPorto;
 use App\Http\Controllers\CadminVerifikasi;
 use App\Http\Controllers\Cassistant;
 use App\Http\Controllers\Cberanda;
+use App\Http\Controllers\CdesainerHasilFinal;
+use App\Http\Controllers\CdesainerPesanan;
 use App\Http\Controllers\CdesainerPorto;
+use App\Http\Controllers\CdesainerRevisi;
+use App\Http\Controllers\CklienHasil;
+use App\Http\Controllers\CklienHasilFinal;
+use App\Http\Controllers\CklienLacak;
 use App\Http\Controllers\Cpesanan;
 use App\Http\Controllers\Cregistrasi;
 use Illuminate\Support\Facades\Route;
@@ -61,23 +68,37 @@ Route::middleware(['auth', 'role:admin'])->group(function () {
     Route::put('/admin/akun-desainer/{id}/toggle', [CadminKelolaDesainer::class, 'toggleStatus'])->name('admin.akun-desainer.toggle');
 
     // Modul #5: Mengelola Pesanan Admin (S2-1-a, S2-1-d, S2-4-a, S2-4-c)
-    Route::view('/admin/pesanan', 'admin.pesanan')->name('admin.pesanan');
+    Route::get('/admin/pesanan', [CadminPesanan::class, 'index'])->name('admin.pesanan');
+    Route::get('/admin/pesanan/{id}/detail', [CadminPesanan::class, 'detail'])->name('admin.pesanan.detail');
+    Route::put('/admin/pesanan/{id}/status', [CadminPesanan::class, 'updateStatus'])->name('admin.pesanan.status');
+    Route::put('/admin/pesanan/{id}/tugaskan', [CadminPesanan::class, 'tugaskanDesainer'])->name('admin.pesanan.tugaskan');
+    Route::put('/admin/pesanan/{id}/pembayaran', [CadminPesanan::class, 'verifikasiPembayaran'])->name('admin.pesanan.pembayaran');
+    Route::put('/admin/pesanan/{id}/batal', [CadminPesanan::class, 'batalkan'])->name('admin.pesanan.batal');
 });
 
 // ===== Modul #4: Memesan & Membayar Layanan (Klien — Tanpa Middleware Auth untuk Pengujian Langsung) =====
 Route::get('/pesanan/buat', [Cpesanan::class, 'create'])->name('klien.pesanan.buat');
 Route::post('/pesanan/buat', [Cpesanan::class, 'store'])->name('pesanan.store');
+Route::post('/pesanan/cek-pembayaran', [Cpesanan::class, 'cekStatusPembayaran'])->name('pesanan.cek-pembayaran');
 
 // ===== Fitur Pesanan Klien (Wajib Login & Role: klien) =====
 Route::middleware(['auth', 'role:klien'])->group(function () {
     // Modul #7: Meninjau Hasil & Mengajukan Revisi (S4-3-d, S4-7-a, S4-9-a)
-    Route::view('/pesanan/tinjau-hasil', 'klien.tinjau-hasil')->name('klien.pesanan.tinjau');
+    Route::get('/pesanan/tinjau-hasil/{id?}', [CklienHasil::class, 'index'])->name('klien.pesanan.tinjau');
+    Route::put('/pesanan/tinjau-hasil/{id}/setujui', [CklienHasil::class, 'setujui'])->name('klien.pesanan.tinjau.setujui');
+    Route::post('/pesanan/tinjau-hasil/{id}/revisi', [CklienHasil::class, 'ajukanRevisi'])->name('klien.pesanan.tinjau.revisi');
+    Route::post('/pesanan/tinjau-hasil/{id}/isi-ulang-kuota', [CklienHasil::class, 'isiUlangKuota'])->name('klien.pesanan.tinjau.kuota');
+    Route::get('/pesanan/tinjau-hasil/{id}/unduh', [CklienHasil::class, 'downloadHasil'])->name('klien.pesanan.tinjau.unduh');
 
     // Modul #9: Melacak Progres Pesanan (S4-3-b)
-    Route::view('/pesanan/lacak', 'klien.lacak-pesanan')->name('klien.pesanan.lacak');
+    Route::get('/pesanan/lacak', [CklienLacak::class, 'index'])->name('klien.pesanan.lacak');
+    Route::post('/pesanan/lacak/cari', [CklienLacak::class, 'cari'])->name('klien.pesanan.lacak.cari');
+    Route::get('/pesanan/lacak/{id}/detail', [CklienLacak::class, 'detail'])->name('klien.pesanan.lacak.detail');
 
-    // Modul #13: Mengunduh Hasil Final (S4-6-a)
-    Route::view('/pesanan/hasil-final', 'klien.hasil-final')->name('klien.pesanan.final');
+    // Modul #13: Mengunduh Hasil Final (S4-6-a & S4-5)
+    Route::get('/pesanan/hasil-final/{id?}', [CklienHasilFinal::class, 'index'])->name('klien.pesanan.final');
+    Route::get('/pesanan/hasil-final/{id}/unduh/{index?}', [CklienHasilFinal::class, 'download'])->name('klien.pesanan.final.unduh');
+    Route::post('/pesanan/hasil-final/{id}/rating', [CklienHasilFinal::class, 'simpanRating'])->name('klien.pesanan.final.rating');
 });
 
 // ===== Panel Desainer (Wajib Login & Role: desainer) =====
@@ -90,12 +111,20 @@ Route::middleware(['auth', 'role:desainer'])->group(function () {
     Route::put('/desainer/portofolio/ketersediaan', [CdesainerPorto::class, 'updateKetersediaan'])->name('desainer.portofolio.ketersediaan');
 
     // Modul #6: Mengerjakan Pesanan Desainer (S3-1-a, S3-1-b, S3-2-a, S3-3-a, S3-6-b)
-    Route::view('/desainer/tugas', 'desainer.tugas')->name('desainer.tugas');
-    Route::view('/desainer/tugas/detail', 'desainer.tugas-detail')->name('desainer.tugas.detail');
+    Route::get('/desainer/tugas', [CdesainerPesanan::class, 'index'])->name('desainer.tugas');
+    Route::get('/desainer/tugas/{id}', [CdesainerPesanan::class, 'detail'])->name('desainer.tugas.detail');
+    Route::get('/desainer/tugas/{id}/referensi', [CdesainerPesanan::class, 'downloadReferensi'])->name('desainer.tugas.referensi');
+    Route::put('/desainer/tugas/{id}/status', [CdesainerPesanan::class, 'updateStatus'])->name('desainer.tugas.status');
+    Route::post('/desainer/tugas/{id}/hasil-awal', [CdesainerPesanan::class, 'uploadHasilAwal'])->name('desainer.tugas.hasil-awal');
 
     // Modul #8: Mengerjakan Revisi Desainer (S3-4-a, S3-4-b)
-    Route::view('/desainer/revisi', 'desainer.revisi')->name('desainer.revisi');
+    Route::get('/desainer/revisi', [CdesainerRevisi::class, 'index'])->name('desainer.revisi');
+    Route::get('/desainer/revisi/{id}/lampiran', [CdesainerRevisi::class, 'downloadLampiranKlien'])->name('desainer.revisi.lampiran');
+    Route::post('/desainer/revisi/{id}/kirim', [CdesainerRevisi::class, 'kirimRevisi'])->name('desainer.revisi.kirim');
 
     // Modul #12: Mengunggah Hasil Final Desainer (S3-3-b)
-    Route::view('/desainer/hasil-final', 'desainer.hasil-final')->name('desainer.hasil-final');
+    Route::get('/desainer/hasil-final', [CdesainerHasilFinal::class, 'index'])->name('desainer.hasil-final');
+    Route::get('/desainer/hasil-final/{id}/detail', [CdesainerHasilFinal::class, 'detail'])->name('desainer.hasil-final.detail');
+    Route::post('/desainer/hasil-final/{id}/unggah', [CdesainerHasilFinal::class, 'unggah'])->name('desainer.hasil-final.unggah');
+    Route::get('/desainer/hasil-final/{id}/unduh/{index?}', [CdesainerHasilFinal::class, 'download'])->name('desainer.hasil-final.unduh');
 });

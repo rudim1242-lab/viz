@@ -85,7 +85,7 @@
                 </li>
                 <li>
                     <a href="{{ route('admin.pesanan') }}"
-                       @if(Request::routeIs('admin.pesanan')) aria-current="page" @endif>
+                       @if(Request::routeIs('admin.pesanan*')) aria-current="page" @endif>
                         <i class="fa-solid fa-box-open"></i>
                         <span>Pesanan</span>
                     </a>

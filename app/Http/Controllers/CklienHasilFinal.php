@@ -5,227 +5,130 @@ namespace App\Http\Controllers;
 use App\Models\MklienHasilFinal;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
-use Illuminate\Support\Facades\Schema;
 
 /**
- * Controller Modul #13: Mengunduh Hasil Final (Klien)
- * - Menampilkan daftar pesanan selesai & arsip file master hasil final
- * - Menampilkan detail rincian aset master (ekstensi, ukuran file, catatan desainer)
- * - Memvalidasi kepemilikan & status Selesai sebelum mengunduh file tanpa kompresi
+ * Controller Modul #13 — Mengunduh Hasil Final & Rating Desainer (Role Klien: S4-6-a, S4-5)
+ * - Menampilkan daftar & detail file hasil final milik klien
+ * - Verifikasi 3 lapis saat unduh (kepemilikan klien, Lunas + Selesai, file fisik ada di disk)
+ * - Mencatat aktivitas pengunduhan & rating ulasan ke MySQL
  */
 class CklienHasilFinal extends Controller
 {
-    /**
-     * Ambil ID klien aktif (fallback 2 saat pratinjau tanpa login).
-     */
-    private function idKlienAktif()
+    private function idKlienLogin(): int
     {
-        return Auth::id() ?? 2;
+        return (int) Auth::id();
     }
 
     /**
-     * Catat log aktivitas pengunduhan ke tabel riwayat_status jika tabel tersedia.
+     * Halaman daftar & detail unduhan hasil final milik klien yang sedang login.
      */
-    private function catatRiwayatStatus(int $idPesanan, string $statusBaru, string $keterangan): void
+    public function index(Request $request, ?int $id = null)
     {
-        if (Schema::hasTable('riwayat_status')) {
-            DB::table('riwayat_status')->insert([
-                'id_pesanan' => $idPesanan,
-                'aktor'      => 'Klien',
-                'status'     => $statusBaru,
-                'keterangan' => $keterangan,
-                'created_at' => now(),
-                'updated_at' => now(),
-            ]);
-        }
-    }
+        $judul = 'Tinjau Hasil Final — Viz3D Studio';
+        $idKlien = $this->idKlienLogin();
+        $mfinal = new MklienHasilFinal();
 
-    /**
-     * Helper format ukuran file dalam satuan yang mudah dibaca.
-     */
-    private function formatUkuranFile(?string $pathRelatif): string
-    {
-        if (empty($pathRelatif) || !File::exists(public_path($pathRelatif))) {
-            return '-';
-        }
+        $daftarPesananFinal = $mfinal->ambilDaftarPesananFinal($idKlien);
+        $pesananFinal = null;
 
-        $bytes = File::size(public_path($pathRelatif));
-        $unit = ['B', 'KB', 'MB', 'GB'];
-        $i = 0;
-
-        while ($bytes >= 1024 && $i < count($unit) - 1) {
-            $bytes /= 1024;
-            $i++;
-        }
-
-        return round($bytes, 2) . ' ' . $unit[$i];
-    }
-
-    /**
-     * Halaman utama daftar arsip hasil final milik klien.
-     */
-    public function index(Request $request)
-    {
-        $judul = 'Unduh Hasil Final';
-        $idKlien = $this->idKlienAktif();
-
-        $daftarFinal = collect();
-        $ringkasan = [
-            'semua_selesai' => 0,
-            'siap_unduh'    => 0,
-            'menunggu_file' => 0,
-        ];
-
-        if (Schema::hasTable('pesanan')) {
-            $semuaPesanan = MklienHasilFinal::where('id_klien', $idKlien)
-                ->where('status_pesanan', 'Selesai')
-                ->get();
-
-            $ringkasan['semua_selesai'] = $semuaPesanan->count();
-            $ringkasan['siap_unduh']    = $semuaPesanan->whereNotNull('file_hasil_final')->count();
-            $ringkasan['menunggu_file'] = $semuaPesanan->whereNull('file_hasil_final')->count();
-
-            $query = DB::table('pesanan')
-                ->leftJoin('layanan', 'pesanan.id_layanan', '=', 'layanan.id')
-                ->leftJoin('users as desainer', 'pesanan.id_desainer', '=', 'desainer.id')
-                ->select(
-                    'pesanan.*',
-                    'layanan.nama_layanan',
-                    'layanan.kategori as kategori_layanan',
-                    'desainer.name as nama_desainer'
-                )
-                ->where('pesanan.id_klien', $idKlien)
-                ->where('pesanan.status_pesanan', 'Selesai');
-
-            if ($request->filled('filter_file')) {
-                if ($request->query('filter_file') === 'siap') {
-                    $query->whereNotNull('pesanan.file_hasil_final');
-                } elseif ($request->query('filter_file') === 'menunggu') {
-                    $query->whereNull('pesanan.file_hasil_final');
-                }
+        if ($id !== null) {
+            $pesananFinal = $mfinal->ambilDetailHasilFinal($idKlien, $id);
+            if (!$pesananFinal && !empty($daftarPesananFinal)) {
+                return redirect()->route('klien.pesanan.final')->with('status', [
+                    'judul' => 'Akses Ditolak / Tidak Ditemukan',
+                    'pesan' => 'Pesanan tidak ditemukan atau bukan milik akun Anda.',
+                    'icon'  => 'warning',
+                ]);
             }
-
-            if ($request->filled('cari')) {
-                $cari = $request->query('cari');
-                $query->where(function ($q) use ($cari) {
-                    $q->where('pesanan.no_pesanan', 'like', '%' . $cari . '%')
-                        ->orWhere('pesanan.judul_pesanan', 'like', '%' . $cari . '%');
-                });
-            }
-
-            $daftarFinal = $query->orderBy('pesanan.waktu_selesai', 'desc')->get();
+        } elseif (!empty($daftarPesananFinal)) {
+            $pesananFinal = $mfinal->ambilDetailHasilFinal($idKlien, (int) $daftarPesananFinal[0]['id']);
         }
 
-        return view('klien.hasil_final.index', compact('judul', 'daftarFinal', 'ringkasan'));
+        return view('klien.hasil-final', compact('judul', 'daftarPesananFinal', 'pesananFinal'));
     }
 
     /**
-     * Halaman detail arsip hasil final (info ekstensi, ukuran file, & catatan desainer).
+     * S4-6-a: Unduh file master hasil final secara aman dengan verifikasi 3 lapis.
      */
-    public function show($id)
+    public function download($id, int $index = 0)
     {
-        $judul = 'Detail Aset Hasil Final';
-        $idKlien = $this->idKlienAktif();
+        $idKlien = $this->idKlienLogin();
+        $mfinal = new MklienHasilFinal();
 
-        $pesanan = DB::table('pesanan')
-            ->leftJoin('layanan', 'pesanan.id_layanan', '=', 'layanan.id')
-            ->leftJoin('users as desainer', 'pesanan.id_desainer', '=', 'desainer.id')
-            ->select(
-                'pesanan.*',
-                'layanan.nama_layanan',
-                'layanan.kategori as kategori_layanan',
-                'desainer.name as nama_desainer',
-                'desainer.email as email_desainer'
-            )
-            ->where('pesanan.id', $id)
-            ->where('pesanan.id_klien', $idKlien)
-            ->first();
-
+        // 1. Verifikasi kepemilikan pesanan milik klien login
+        $pesanan = $mfinal->cariMilikKlien($idKlien, (int) $id);
         if (!$pesanan) {
-            return redirect()->route('klien.hasil_final')->with('status', [
-                'judul' => 'Tidak Ditemukan',
-                'pesan' => 'Data pesanan tidak ditemukan pada akun Anda.',
-                'icon'  => 'error',
+            return redirect()->route('klien.pesanan.final')->with('status', [
+                'judul' => 'Akses Ditolak',
+                'pesan' => 'Pesanan tidak ditemukan atau bukan milik akun Anda.',
+                'icon'  => 'warning',
             ]);
         }
 
-        $infoFile = [
-            'ekstensi' => !empty($pesanan->file_hasil_final)
-                ? strtoupper(pathinfo($pesanan->file_hasil_final, PATHINFO_EXTENSION))
-                : '-',
-            'ukuran'   => $this->formatUkuranFile($pesanan->file_hasil_final ?? null),
-            'tersedia' => !empty($pesanan->file_hasil_final) && File::exists(public_path($pesanan->file_hasil_final)),
-        ];
-
-        $riwayatStatus = collect();
-        if (Schema::hasTable('riwayat_status')) {
-            $riwayatStatus = DB::table('riwayat_status')
-                ->where('id_pesanan', $id)
-                ->orderBy('created_at', 'desc')
-                ->get();
+        // 2. Verifikasi status pembayaran Lunas & status pesanan Selesai
+        if ($pesanan->status_bayar !== 'Lunas' || $pesanan->status_pengerjaan !== 'Selesai') {
+            return back()->with('status', [
+                'judul' => 'Unduhan Belum Tersedia',
+                'pesan' => 'Syarat pengunduhan belum terpenuhi (status pembayaran harus Lunas dan pesanan berstatus SELESAI).',
+                'icon'  => 'warning',
+            ]);
         }
 
-        return view('klien.hasil_final.detail', compact('judul', 'pesanan', 'infoFile', 'riwayatStatus'));
+        // 3. Verifikasi file fisik benar-benar ada di disk
+        $pathRelatif = $mfinal->ambilPathFileFinal($idKlien, (int) $id, $index);
+        if (!$pathRelatif || !file_exists(public_path($pathRelatif))) {
+            return back()->with('status', [
+                'judul' => 'File Tidak Ditemukan',
+                'pesan' => 'Berkas hasil final belum diunggah oleh desainer atau tidak ditemukan di server. Hubungi Admin/Desainer.',
+                'icon'  => 'warning',
+            ]);
+        }
+
+        $namaAsli = basename($pathRelatif);
+        $mfinal->catatPengunduhan($idKlien, (int) $id, $namaAsli);
+
+        return response()->download(public_path($pathRelatif), $namaAsli);
     }
 
     /**
-     * Mengunduh file master hasil final (validasi kepemilikan & status Selesai).
+     * S4-5: Simpan rating (1-5 bintang) dan ulasan klien untuk desainer.
      */
-    public function downloadFinal($id)
+    public function simpanRating(Request $request, $id)
     {
-        $pesanan = MklienHasilFinal::where('id', $id)
-            ->where('id_klien', $this->idKlienAktif())
-            ->firstOrFail();
+        $validated = $request->validate([
+            'rating' => 'required|integer|min:1|max:5',
+            'ulasan' => 'nullable|string|max:1000',
+        ], [
+            'rating.required' => 'Silakan pilih minimal 1 bintang pada Rating Kepuasan Kinerja Desainer.',
+            'rating.min'      => 'Rating minimal 1 bintang.',
+            'rating.max'      => 'Rating maksimal 5 bintang.',
+            'ulasan.max'      => 'Ulasan maksimal 1000 karakter.',
+        ]);
 
-        if ($pesanan->status_pesanan !== 'Selesai') {
-            return back()->with('status', [
-                'judul' => 'Belum Dapat Diunduh',
-                'pesan' => 'File master hasil final hanya dapat diunduh setelah pesanan berstatus Selesai.',
-                'icon'  => 'warning',
-            ]);
-        }
-
-        if (empty($pesanan->file_hasil_final) || !File::exists(public_path($pesanan->file_hasil_final))) {
-            return back()->with('status', [
-                'judul' => 'File Belum Tersedia',
-                'pesan' => 'Desainer belum mengunggah paket file master hasil final untuk pesanan ini.',
-                'icon'  => 'warning',
-            ]);
-        }
-
-        $this->catatRiwayatStatus(
-            $pesanan->id,
-            'Selesai',
-            'Klien mengunduh paket file master hasil final.'
+        $idKlien = $this->idKlienLogin();
+        $mfinal = new MklienHasilFinal();
+        $noPesanan = $mfinal->simpanRating(
+            $idKlien,
+            (int) $id,
+            (int) $validated['rating'],
+            $validated['ulasan'] ?? null
         );
 
-        $ekstensi = pathinfo($pesanan->file_hasil_final, PATHINFO_EXTENSION);
-        $namaUnduhan = 'Viz3D_Final_' . $pesanan->no_pesanan . '.' . $ekstensi;
-
-        return response()->download(public_path($pesanan->file_hasil_final), $namaUnduhan);
-    }
-
-    /**
-     * Mengunduh arsip draf sebelumnya (hasil awal / hasil revisi) jika dibutuhkan klien.
-     */
-    public function downloadArsipDraf($id, string $jenis)
-    {
-        $pesanan = MklienHasilFinal::where('id', $id)
-            ->where('id_klien', $this->idKlienAktif())
-            ->firstOrFail();
-
-        $pathFile = $jenis === 'revisi' ? $pesanan->file_hasil_revisi : $pesanan->file_hasil_awal;
-
-        if (empty($pathFile) || !File::exists(public_path($pathFile))) {
-            return back()->with('status', [
-                'judul' => 'Arsip Tidak Tersedia',
-                'pesan' => 'File draf yang diminta tidak ditemukan di server.',
+        if (!$noPesanan) {
+            return redirect()->route('klien.pesanan.final')->with('status', [
+                'judul' => 'Akses Ditolak',
+                'pesan' => 'Pesanan tidak ditemukan atau bukan milik akun Anda.',
                 'icon'  => 'warning',
             ]);
         }
 
-        return response()->download(public_path($pathFile));
+        return redirect()->route('klien.pesanan.final', (int) $id)
+            ->with('rating_tersimpan', true)
+            ->with('status', [
+                'judul' => 'Rating Tersimpan',
+                'pesan' => "Terima kasih! Rating {$validated['rating']}/5 bintang untuk pesanan {$noPesanan} berhasil disimpan.",
+                'icon'  => 'success',
+            ]);
     }
 }

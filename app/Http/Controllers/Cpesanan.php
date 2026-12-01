@@ -11,7 +11,8 @@ use Illuminate\Support\Facades\File;
  * Controller Modul #4: Memesan dan Membayar Layanan (Klien)
  * - S4-2-b : Membuat Pesanan (Wizard Langkah 1 - 4)
  * - S4-8-a : Memilih Desainer (Otomatis / Pilih Sendiri)
- * - S4-2-d : Melakukan Pembayaran & Notifikasi Pembayaran Berhasil ([No. Pesanan])
+ * - S4-2-d : Melakukan Pembayaran Lokal ke MySQL & Popup Pembayaran Berhasil ([No. Pesanan])
+ * (Integrasi Midtrans Snap API dinonaktifkan sementara agar berjalan lokal langsung ke MySQL)
  */
 class Cpesanan extends Controller
 {
@@ -78,7 +79,7 @@ class Cpesanan extends Controller
     }
 
     /**
-     * Proses simpan pesanan, pembayaran terverifikasi, dan riwayat status awal ke MySQL.
+     * Proses simpan pesanan, pembayaran lokal terverifikasi, dan riwayat status awal langsung ke MySQL.
      */
     public function store(Request $request)
     {
@@ -155,10 +156,11 @@ class Cpesanan extends Controller
             $idDesainerPilihan
         );
 
-        // 5. Generate nomor pesanan otomatis & simpan transaksi lengkap
+        // 5. Generate nomor pesanan otomatis & simpan transaksi lokal lengkap ke MySQL
         $noPesanan = $this->no_pesanan();
         $paketLabel = $this->deteksiPaket($layananDb->nama_layanan);
         $kuotaRevisi = $this->hitungKuotaRevisi($layananDb->nama_layanan);
+        $totalHarga = (int) $layananDb->harga;
 
         $ketRiwayat = $penugasan['id_desainer'] !== null
             ? 'Pembayaran lunas (' . $validated['metode_bayar'] . ' - ' . $validated['penyedia_bayar'] . '). Pesanan ditugaskan kepada ' . $penugasan['nama_desainer'] . '.'
@@ -179,7 +181,7 @@ class Cpesanan extends Controller
                 'mode_desainer'     => $validated['mode_desainer'],
                 'file_referensi'    => $pathFileReferensi,
                 'link_referensi'    => $validated['link_referensi'] ?? null,
-                'total_harga'       => (int) $layananDb->harga,
+                'total_harga'       => $totalHarga,
                 'kuota_revisi'      => $kuotaRevisi,
                 'status_bayar'      => 'Lunas',
                 'status_pengerjaan' => $penugasan['status_pengerjaan'],
@@ -187,7 +189,7 @@ class Cpesanan extends Controller
             [
                 'metode_pembayaran'   => $validated['metode_bayar'],
                 'penyedia_pembayaran' => $validated['penyedia_bayar'],
-                'jumlah_bayar'        => (int) $layananDb->harga,
+                'jumlah_bayar'        => $totalHarga,
                 'status_verifikasi'   => 'Terverifikasi',
                 'waktu_bayar'         => now(),
             ],
@@ -198,6 +200,37 @@ class Cpesanan extends Controller
             'no_pesanan' => $noPesanan,
             'desainer'   => $penugasan['nama_desainer'] ?? 'Antrean Penugasan Admin',
             'status'     => $penugasan['status_pengerjaan'],
+        ]);
+    }
+
+    /**
+     * Cek status pembayaran langsung dari database lokal (tanpa memanggil Midtrans API eksternal).
+     */
+    public function cekStatusPembayaran(Request $request)
+    {
+        $validated = $request->validate([
+            'no_pesanan' => 'required|string|max:40',
+        ]);
+
+        $mpesanan = new Mpesanan();
+        $pesanan = $mpesanan->cariPesananByNo(trim($validated['no_pesanan']));
+
+        if (!$pesanan) {
+            return response()->json([
+                'lunas' => false,
+                'pesan' => 'Data pesanan tidak ditemukan di database.',
+            ], 404);
+        }
+
+        $lunas = ($pesanan->status_bayar === 'Lunas');
+
+        return response()->json([
+            'lunas'              => $lunas,
+            'transaction_status' => $lunas ? 'settlement' : 'pending',
+            'no_pesanan'         => $pesanan->no_pesanan,
+            'desainer'           => $pesanan->nama_desainer ?: 'Antrean Penugasan Admin',
+            'status'             => $pesanan->status_pengerjaan,
+            'pesan'              => $lunas ? 'Pembayaran sudah terverifikasi lunas.' : 'Pembayaran belum lunas.',
         ]);
     }
 }

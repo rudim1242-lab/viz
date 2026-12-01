@@ -3,86 +3,11 @@
 @section('judul', 'Revisi Dari Klien')
 
 @php
-    // ===== Data Dummy Daftar Pesanan Revisi Desainer (S3-4-a & S3-4-b) =====
-    $daftarRevisi = [
-        [
-            'no_pesanan'     => 'VIZ-20261120-079',
-            'layanan'        => 'Paket Basic — Poster Acara (Grafis)',
-            'nama_proyek'    => 'Poster Seminar Teknologi AI Kampus',
-            'klien'          => 'Kania Event',
-            'deadline'       => '27 Nov 2026',
-            'terlambat'      => true,
-            'status'         => 'Menunggu Revisi',
-            'revisi_ke'      => 2,
-            'sisa_kuota'     => 1,
-            'catatan_klien'  => 'Mohon ubah warna latar utama dari biru gelap ke gradien biru pastel agar teks judul lebih terbaca saat dicetak. Ukuran logo sponsor di bagian bawah juga diperbesar sekitar 20% dan sejajarkan jaraknya.',
-            'lampiran_klien' => 'referensi-warna-poster-rev2.pdf',
-            'hasil_awal_img' => asset('assets/images/contoh_poster_1.png'),
-            'hasil_awal_ket' => 'Draf Awal v1 — Poster Seminar Teknologi AI (PNG 300 DPI)',
-        ],
-        [
-            'no_pesanan'     => 'VIZ-20261121-084',
-            'layanan'        => 'Paket Premium — 3D Karakter Maskot (3D)',
-            'nama_proyek'    => 'Karakter Maskot 3D Robot Edukasi',
-            'klien'          => 'Hendra Kusuma',
-            'deadline'       => '28 Nov 2026',
-            'terlambat'      => true,
-            'status'         => 'Dikerjakan',
-            'revisi_ke'      => 1,
-            'sisa_kuota'     => 2,
-            'catatan_klien'  => 'Proporsi kepala robot sudah bagus, namun ekspresi mata layar LED mohon dibuat lebih ramah (tersenyum melengkung) dan tambahkan aksen warna cyan di bagian antena serta telapak tangan.',
-            'lampiran_klien' => 'sketsa-ekspresi-maskot.png',
-            'hasil_awal_img' => asset('assets/images/contoh_3d_1.png'),
-            'hasil_awal_ket' => 'Draf Awal v1 — Render Maskot 3D Robot Edukasi',
-        ],
-        [
-            'no_pesanan'     => 'VIZ-20261130-104',
-            'layanan'        => 'Paket Standard — Poster & Banner (Grafis)',
-            'nama_proyek'    => 'Poster Festival Musik Senja 2026',
-            'klien'          => 'Andi Wijaya',
-            'deadline'       => '04 Des 2026',
-            'terlambat'      => false,
-            'status'         => 'Menunggu Revisi',
-            'revisi_ke'      => 1,
-            'sisa_kuota'     => 2,
-            'catatan_klien'  => 'Tolong sesuaikan tipografi tanggal acara agar lebih tegas dengan kontras putih terang. Selain itu, tambahkan siluet panggung tipis di sisi kanan bawah supaya komposisi terlihat lebih seimbang.',
-            'lampiran_klien' => 'catatan-layout-senja.jpg',
-            'hasil_awal_img' => asset('assets/images/contoh_poster_2.png'),
-            'hasil_awal_ket' => 'Draf Awal v1 — Poster Festival Musik Senja 2026',
-        ],
-        [
-            'no_pesanan'     => 'VIZ-20261125-091',
-            'layanan'        => 'Paket Standard — Banner Promosi (Grafis)',
-            'nama_proyek'    => 'Banner Promo Akhir Tahun E-Commerce',
-            'klien'          => 'Budi Santoso',
-            'deadline'       => '02 Des 2026',
-            'terlambat'      => false,
-            'status'         => 'Dikerjakan',
-            'revisi_ke'      => 1,
-            'sisa_kuota'     => 2,
-            'catatan_klien'  => 'Badge diskon 50% mohon diganti menjadi "Diskon s/d 60%" dengan warna oranye terang. Area produk di kanan bisa diperbesar sedikit agar detail kemasan lebih jelas di tampilan mobile.',
-            'lampiran_klien' => 'copywriting-promo-baru.pdf',
-            'hasil_awal_img' => asset('assets/images/contoh_poster_1.png'),
-            'hasil_awal_ket' => 'Draf Awal v1 — Banner Promo Akhir Tahun',
-        ],
-        [
-            'no_pesanan'     => 'VIZ-20261122-086',
-            'layanan'        => 'Paket Standard — 3D Produk (.GLB) (3D)',
-            'nama_proyek'    => 'Model 3D Kemasan Botol Serum',
-            'klien'          => 'Mira Lestari',
-            'deadline'       => '05 Des 2026',
-            'terlambat'      => false,
-            'status'         => 'Revisi Terkirim',
-            'revisi_ke'      => 1,
-            'sisa_kuota'     => 1,
-            'catatan_klien'  => 'Tingkatkan efek kilap kaca (roughness lebih rendah) pada tutup pipet botol dan pertajam label emas di sisi depan botol.',
-            'lampiran_klien' => 'referensi-material-kaca.png',
-            'hasil_awal_img' => asset('assets/images/contoh_3d_1.png'),
-            'hasil_awal_ket' => 'Draf Awal v1 — Model 3D Kemasan Botol Serum',
-        ],
-    ];
+    // Data nyata dari MySQL melalui CdesainerRevisi@index (S3-4-a & S3-4-b)
+    $daftarRevisi = $daftarRevisi ?? [];
 
     $revisiTerlambat = collect($daftarRevisi)->where('terlambat', true)->values();
+    $revisiMenunggu = collect($daftarRevisi)->where('status', 'Menunggu Revisi')->values();
 
     $kelasStatusRevisi = fn ($st) => match ($st) {
         'Menunggu Revisi' => 'revisi',
@@ -93,20 +18,25 @@
 @endphp
 
 @section('konten')
-<div id="halamanRevisiDesainer">
+<div id="halamanRevisiDesainer"
+     data-url-kirim="{{ url('/desainer/revisi/__ID__/kirim') }}"
+     data-url-lampiran="{{ url('/desainer/revisi/__ID__/lampiran') }}"
+     data-url-brief="{{ url('/desainer/tugas/__ID__') }}">
 
     {{-- Banner Notifikasi Pojok Kanan Atas sesuai Wireframe 8 (dapat ditutup dengan ikon x) --}}
     <div class="ad-notif-stack" id="wadahNotifRevisi" aria-live="polite">
-        <div class="ad-notif-float info" role="status" data-banner-notif="revisi-baru">
-            <span class="ad-notif-ik"><i class="fa-solid fa-circle-info"></i></span>
-            <div class="ad-notif-teks">
-                <strong>PERMINTAAN REVISI BARU</strong>
-                <p>Andi Wijaya mengajukan revisi pada VIZ-20261130-104</p>
+        @if ($revisiMenunggu->count() > 0)
+            <div class="ad-notif-float info" role="status" data-banner-notif="revisi-baru">
+                <span class="ad-notif-ik"><i class="fa-solid fa-circle-info"></i></span>
+                <div class="ad-notif-teks">
+                    <strong>PERMINTAAN REVISI BARU</strong>
+                    <p>{{ $revisiMenunggu->first()['klien'] }} mengajukan revisi pada {{ $revisiMenunggu->first()['no_pesanan'] }}</p>
+                </div>
+                <button type="button" class="ad-notif-x" data-tutup-notif aria-label="Tutup notifikasi">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
             </div>
-            <button type="button" class="ad-notif-x" data-tutup-notif aria-label="Tutup notifikasi">
-                <i class="fa-solid fa-xmark"></i>
-            </button>
-        </div>
+        @endif
 
         @if ($revisiTerlambat->count() > 0)
             <div class="ad-notif-float peringatan" role="alert" data-banner-notif="deadline">
@@ -184,6 +114,7 @@
                 <tbody>
                     @foreach ($daftarRevisi as $rev)
                         <tr class="{{ $rev['terlambat'] ? 'lewat' : '' }}"
+                            data-id="{{ $rev['id'] }}"
                             data-no="{{ $rev['no_pesanan'] }}"
                             data-layanan="{{ $rev['layanan'] }}"
                             data-proyek="{{ $rev['nama_proyek'] }}"
@@ -191,6 +122,7 @@
                             data-deadline="{{ $rev['deadline'] }}"
                             data-terlambat="{{ $rev['terlambat'] ? '1' : '0' }}"
                             data-status="{{ $rev['status'] }}"
+                            data-bisa-unggah="{{ !empty($rev['bisa_unggah']) ? '1' : '0' }}"
                             data-revisi-ke="{{ $rev['revisi_ke'] }}"
                             data-sisa-kuota="{{ $rev['sisa_kuota'] }}"
                             data-catatan="{{ $rev['catatan_klien'] }}"
@@ -226,9 +158,15 @@
                                     <button type="button" class="ad-btn garis kecil" data-buka-detail-revisi>
                                         Detail Revisi
                                     </button>
-                                    <button type="button" class="ad-btn gelap kecil" data-buka-unggah-revisi>
-                                        Unggah Hasil Revisi
-                                    </button>
+                                    @if (!empty($rev['bisa_unggah']))
+                                        <button type="button" class="ad-btn gelap kecil" data-buka-unggah-revisi>
+                                            Unggah Hasil Revisi
+                                        </button>
+                                    @else
+                                        <button type="button" class="ad-btn garis kecil" disabled>
+                                            Menunggu Klien
+                                        </button>
+                                    @endif
                                 </div>
                             </td>
                         </tr>
@@ -295,9 +233,9 @@
                         <i class="fa-regular fa-file-lines"></i>
                         <span id="revDetLampiran">-</span>
                     </span>
-                    <button type="button" class="ad-ikon" id="btnUnduhLampiranKlien" title="Unduh Lampiran Klien">
+                    <a href="#" class="ad-ikon" id="btnUnduhLampiranKlien" title="Unduh Lampiran Klien" hidden>
                         <i class="fa-solid fa-download"></i>
-                    </button>
+                    </a>
                 </div>
             </div>
 
@@ -305,7 +243,7 @@
             <div class="ad-field" style="margin-bottom:0;">
                 <label>Referensi Lama</label>
                 <div class="ad-aksi">
-                    <a href="{{ route('desainer.tugas.detail') }}" class="ad-btn garis kecil" id="btnLihatBriefAwal">
+                    <a href="#" class="ad-btn garis kecil" id="btnLihatBriefAwal">
                         <i class="fa-regular fa-file-lines"></i>
                         <span>Lihat Brief Awal</span>
                     </a>
@@ -322,9 +260,10 @@
         </div>
     </dialog>
 
-    {{-- ==================== MODAL 2: UNGGAH HASIL REVISI (No. Pesanan) (S3-4-b) ==================== --}}
+    {{-- ==================== MODAL 2: UNGGAH HASIL REVISI (No. Pesanan) (S3-4-b -> MySQL) ==================== --}}
     <dialog class="ad-dlg" id="dlgUnggahRevisi" aria-labelledby="judulDlgUnggahRevisi">
         <form id="formUnggahRevisi" action="#" method="POST" enctype="multipart/form-data" novalidate>
+            @csrf
             <div class="ad-dlg-kepala">
                 <h2 id="judulDlgUnggahRevisi">UNGGAH HASIL REVISI (<span id="revUpNo">-</span>)</h2>
                 <button type="button" class="ad-tutup" data-tutup-dialog="dlgUnggahRevisi" aria-label="Tutup">

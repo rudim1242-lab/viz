@@ -1,4 +1,4 @@
-/* Viz3D — Interaksi Halaman Lacak Progres Pesanan (Klien — S4-3-b) */
+/* Viz3D — Interaksi Halaman Lacak Progres Pesanan (Terhubung 100% ke MySQL via CklienLacak) */
 (function () {
     'use strict';
 
@@ -7,24 +7,32 @@
         if (!halaman) return;
 
         var dataEl = document.getElementById('dataPesananLacak');
+        var dataAwalEl = document.getElementById('dataPesananAwal');
         var daftarPesanan = [];
+        var pesananAwal = null;
+
         try {
             daftarPesanan = JSON.parse(dataEl ? dataEl.textContent : '[]');
+            pesananAwal = JSON.parse(dataAwalEl ? dataAwalEl.textContent : 'null');
         } catch (err) {
             daftarPesanan = [];
+            pesananAwal = null;
         }
 
-        var urlTinjau = halaman.dataset.urlTinjau || '/pesanan/tinjau-hasil';
+        var csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+        var urlCari = halaman.dataset.urlCari || '/pesanan/lacak/cari';
+        var urlDetailTpl = halaman.dataset.urlDetail || '/pesanan/lacak/__ID__/detail';
+        var urlTinjauTpl = halaman.dataset.urlTinjau || '/pesanan/tinjau-hasil/__ID__';
         var urlFinal = halaman.dataset.urlFinal || '/pesanan/hasil-final';
 
         var formCari = document.getElementById('formCariPesanan');
         var inputCari = document.getElementById('inputCariNoPesanan');
+        var btnCari = document.getElementById('btnCariPesanan');
         var bannerNotif = document.getElementById('bannerPerubahanStatus');
         var btnTutupNotif = document.getElementById('btnTutupNotifStatus');
         var selectUrut = document.getElementById('selectUrutRiwayat');
         var daftarRiwayatWrap = document.getElementById('daftarRiwayatPesanan');
 
-        // Elemen hasil pelacakan
         var elNo = document.getElementById('lacakNoPesanan');
         var elBadge = document.getElementById('lacakBadgeStatus');
         var elLayanan = document.getElementById('lacakLayanan');
@@ -37,7 +45,6 @@
         var riwayatListEl = document.getElementById('daftarRiwayatStatus');
         var wadahAksi = document.getElementById('wadahAksiLanjutan');
 
-        // ==================== Utilitas ====================
         function toast(icon, title) {
             if (typeof Swal === 'undefined') return;
             Swal.fire({
@@ -63,11 +70,10 @@
             var s = (status || '').toLowerCase();
             if (s === 'selesai') return 'selesai';
             if (s === 'revisi') return 'revisi';
-            if (s === 'dikerjakan') return 'dikerjakan';
+            if (s === 'dikerjakan' || s.indexOf('tinjau') !== -1) return 'dikerjakan';
             return 'menunggu';
         }
 
-        // ==================== Tutup Banner Notifikasi ====================
         if (btnTutupNotif && bannerNotif) {
             btnTutupNotif.addEventListener('click', function () {
                 bannerNotif.style.opacity = '0';
@@ -78,23 +84,28 @@
             });
         }
 
-        // ==================== Render Aksi Lanjutan Sesuai Status ====================
+        /* ---------------- 1. Render Aksi Lanjutan Sesuai Status & Ketersediaan Hasil ---------------- */
         function renderAksiLanjutan(pesanan) {
             if (!wadahAksi || !pesanan) return;
             var status = (pesanan.status || '').toLowerCase();
+            var urlTinjauPesanan = urlTinjauTpl.replace('__ID__', encodeURIComponent(String(pesanan.id || '')));
             var html = '';
+
+            var urlFinalPesanan = urlFinal.indexOf('__ID__') !== -1
+                ? urlFinal.replace('__ID__', encodeURIComponent(String(pesanan.id || '')))
+                : urlFinal;
 
             if (status === 'selesai') {
                 html =
-                    '<a href="' + escapeHtml(urlFinal) + '" class="lp-btn-utama">' +
+                    '<a href="' + escapeHtml(urlFinalPesanan) + '" class="lp-btn-utama">' +
                         '<i class="fa-solid fa-box-open"></i>' +
                         '<span>Lihat Hasil Final</span>' +
                     '</a>';
-            } else if (status === 'dikerjakan' || status === 'revisi') {
+            } else if (pesanan.ada_hasil || status === 'dikerjakan' || status === 'revisi' || status.indexOf('tinjau') !== -1) {
                 html =
-                    '<a href="' + escapeHtml(urlTinjau) + '" class="lp-btn-utama">' +
+                    '<a href="' + escapeHtml(urlTinjauPesanan) + '" class="lp-btn-utama">' +
                         '<i class="fa-regular fa-eye"></i>' +
-                        '<span>Tinjau Hasil Awal</span>' +
+                        '<span>Tinjau Hasil &amp; Revisi</span>' +
                     '</a>' +
                     '<button type="button" class="lp-btn-garis" data-aksi-lacak="komplain">' +
                         '<i class="fa-solid fa-circle-exclamation"></i>' +
@@ -117,18 +128,7 @@
             wadahAksi.querySelectorAll('[data-aksi-lacak]').forEach(function (btn) {
                 btn.addEventListener('click', function () {
                     var aksi = btn.getAttribute('data-aksi-lacak');
-                    if (aksi === 'unduh-final') {
-                        toast('success', 'Mengunduh paket file final ' + pesanan.no_pesanan + '...');
-                    } else if (aksi === 'beri-rating') {
-                        Swal.fire({
-                            icon: 'info',
-                            title: 'Tinjau Final & Rating Desainer',
-                            text: 'Halaman Tinjau Hasil Final & Rating Desainer akan tersedia pada modul #13.',
-                            confirmButtonText: 'Oke',
-                            buttonsStyling: false,
-                            customClass: { confirmButton: 'lp-btn-utama' }
-                        });
-                    } else if (aksi === 'komplain') {
+                    if (aksi === 'komplain') {
                         Swal.fire({
                             icon: 'info',
                             title: 'Ajukan Komplain',
@@ -138,13 +138,13 @@
                             customClass: { confirmButton: 'lp-btn-utama' }
                         });
                     } else if (aksi === 'info-antrean') {
-                        toast('info', 'Pembayaran sudah lunas. Admin sedang memilih desainer yang sesuai.');
+                        toast('info', 'Pesanan ' + pesanan.no_pesanan + ' sedang menunggu penugasan desainer oleh Admin.');
                     }
                 });
             });
         }
 
-        // ==================== Render Hasil Pelacakan ====================
+        /* ---------------- 2. Render Hasil Pelacakan, Stepper, & Kronologi Riwayat ---------------- */
         function tampilkanPesanan(pesanan, beriNotif) {
             if (!pesanan) return;
 
@@ -156,11 +156,10 @@
             if (elLayanan) elLayanan.textContent = pesanan.layanan;
             if (elProyek) elProyek.textContent = pesanan.nama_proyek;
             if (elDesainer) elDesainer.textContent = pesanan.desainer;
-            if (elDesainerIn) elDesainerIn.textContent = pesanan.desainer_in || 'V';
+            if (elDesainerIn) elDesainerIn.textContent = pesanan.desainer_in || '?';
             if (elDeadline) elDeadline.textContent = pesanan.deadline;
             if (elBayar) elBayar.textContent = pesanan.bayar;
 
-            // Perbarui Stepper Progres
             if (stepperEl) {
                 var tahapAktif = Number(pesanan.tahap_idx || 0);
                 stepperEl.querySelectorAll('.lp-step').forEach(function (li) {
@@ -184,18 +183,19 @@
                 });
             }
 
-            // Perbarui Riwayat Perubahan Status
             if (riwayatListEl) {
                 var daftarRw = Array.isArray(pesanan.riwayat) ? pesanan.riwayat : [];
-                riwayatListEl.innerHTML = daftarRw.map(function (rw) {
-                    return '<li><time>' + escapeHtml(rw.waktu) + '</time><span>' + escapeHtml(rw.ket) + '</span></li>';
-                }).join('');
+                if (daftarRw.length === 0) {
+                    riwayatListEl.innerHTML = '<li><time>-</time><span>Belum ada catatan perubahan status.</span></li>';
+                } else {
+                    riwayatListEl.innerHTML = daftarRw.map(function (rw) {
+                        return '<li><time>' + escapeHtml(rw.waktu) + '</time><span>' + escapeHtml(rw.ket) + '</span></li>';
+                    }).join('');
+                }
             }
 
-            // Perbarui Tombol Aksi Lanjutan
             renderAksiLanjutan(pesanan);
 
-            // Tandai kartu terpilih di Riwayat Pesanan & chip contoh
             document.querySelectorAll('[data-item-no]').forEach(function (card) {
                 card.classList.toggle('terpilih', card.getAttribute('data-item-no') === pesanan.no_pesanan);
             });
@@ -208,70 +208,112 @@
             }
         }
 
-        // ==================== Pencarian Nomor Pesanan ====================
-        function cariPesanan(nomorInput) {
-            var kueri = (nomorInput || '').trim().toUpperCase();
-
-            if (!kueri) {
-                Swal.fire({
-                    icon: 'error',
-                    title: 'PESANAN TIDAK DITEMUKAN',
-                    text: 'Nomor pesanan kosong, tidak ditemukan, atau bukan milik akun Anda. Silakan periksa kembali nomor pesanan.',
-                    confirmButtonText: 'Tutup',
-                    buttonsStyling: false,
-                    customClass: { confirmButton: 'lp-btn-garis' }
-                });
-                return;
-            }
-
-            var cocok = daftarPesanan.find(function (p) {
-                return (p.no_pesanan || '').toUpperCase() === kueri;
+        function popupTidakDitemukan(pesan) {
+            if (typeof Swal === 'undefined') return;
+            Swal.fire({
+                icon: 'error',
+                title: 'PESANAN TIDAK DITEMUKAN',
+                text: pesan || 'Nomor pesanan kosong, tidak ditemukan, atau bukan milik akun Anda. Silakan periksa kembali nomor pesanan.',
+                confirmButtonText: 'Tutup',
+                buttonsStyling: false,
+                customClass: { confirmButton: 'lp-btn-garis' }
             });
+        }
 
-            if (!cocok) {
-                Swal.fire({
-                    icon: 'error',
-                    title: 'PESANAN TIDAK DITEMUKAN',
-                    text: 'Nomor pesanan "' + nomorInput.trim() + '" tidak ditemukan atau bukan milik akun Anda. Silakan periksa kembali nomor pesanan.',
-                    confirmButtonText: 'Tutup',
-                    buttonsStyling: false,
-                    customClass: { confirmButton: 'lp-btn-garis' }
-                });
+        /* ---------------- 3. Pencarian Real-Time ke Server (POST /pesanan/lacak/cari) ---------------- */
+        async function cariPesananServer(nomorInput) {
+            var kueri = (nomorInput || '').trim();
+            if (!kueri) {
+                popupTidakDitemukan('Nomor pesanan kosong. Silakan ketik nomor pesanan Anda terlebih dahulu.');
                 return;
             }
 
-            tampilkanPesanan(cocok, true);
+            if (btnCari) {
+                btnCari.disabled = true;
+                btnCari.textContent = 'Mencari...';
+            }
+
+            try {
+                var res = await fetch(urlCari, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Accept': 'application/json',
+                        'X-CSRF-TOKEN': csrfToken
+                    },
+                    body: JSON.stringify({ no_pesanan: kueri })
+                });
+
+                var payload = await res.json().catch(function () { return {}; });
+                if (!res.ok || !payload.ditemukan || !payload.data) {
+                    popupTidakDitemukan(payload.pesan);
+                    return;
+                }
+
+                tampilkanPesanan(payload.data, true);
+            } catch (err) {
+                popupTidakDitemukan('Gagal menghubungi server untuk mencari nomor pesanan.');
+            } finally {
+                if (btnCari) {
+                    btnCari.disabled = false;
+                    btnCari.textContent = 'Cari';
+                }
+            }
+        }
+
+        /* ---------------- 4. Muat Detail Real-Time dari Server (GET /pesanan/lacak/{id}/detail) ---------------- */
+        async function muatDetailPesanan(idPesanan, noFallback) {
+            if (!idPesanan) return;
+            var url = urlDetailTpl.replace('__ID__', encodeURIComponent(String(idPesanan)));
+
+            try {
+                var res = await fetch(url, {
+                    method: 'GET',
+                    headers: { 'Accept': 'application/json' }
+                });
+                var payload = await res.json().catch(function () { return {}; });
+                if (res.ok && payload.ditemukan && payload.data) {
+                    tampilkanPesanan(payload.data, true);
+                    return;
+                }
+            } catch (err) {
+                // Fallback ke data yang sudah dimuat dari DB saat initial render
+            }
+
+            var lokal = daftarPesanan.find(function (p) {
+                return String(p.id) === String(idPesanan) || p.no_pesanan === noFallback;
+            });
+            if (lokal) {
+                tampilkanPesanan(lokal, true);
+            }
         }
 
         if (formCari) {
             formCari.addEventListener('submit', function (e) {
                 e.preventDefault();
-                cariPesanan(inputCari ? inputCari.value : '');
+                cariPesananServer(inputCari ? inputCari.value : '');
             });
         }
 
-        // Klik contoh nomor pesanan dummy
         document.querySelectorAll('[data-pilih-no]').forEach(function (chip) {
             chip.addEventListener('click', function () {
                 var no = chip.getAttribute('data-pilih-no');
+                var id = chip.getAttribute('data-pilih-id');
                 if (inputCari) inputCari.value = no;
-                cariPesanan(no);
+                muatDetailPesanan(id, no);
             });
         });
 
-        // Klik tombol Lihat > di panel Riwayat Pesanan
         document.querySelectorAll('[data-lihat-no]').forEach(function (btn) {
             btn.addEventListener('click', function () {
                 var no = btn.getAttribute('data-lihat-no');
+                var id = btn.getAttribute('data-lihat-id');
                 if (inputCari) inputCari.value = no;
-                var cocok = daftarPesanan.find(function (p) { return p.no_pesanan === no; });
-                if (cocok) {
-                    tampilkanPesanan(cocok, true);
-                }
+                muatDetailPesanan(id, no);
             });
         });
 
-        // ==================== Urutkan Riwayat Pesanan ====================
+        /* ---------------- 5. Urutkan Riwayat Pesanan ---------------- */
         if (selectUrut && daftarRiwayatWrap) {
             selectUrut.addEventListener('change', function () {
                 var arah = selectUrut.value;
@@ -287,10 +329,11 @@
             });
         }
 
-        // Render awal aksi lanjutan untuk pesanan default
-        if (daftarPesanan.length > 0) {
-            var defaultPesanan = daftarPesanan[3] || daftarPesanan[0];
-            tampilkanPesanan(defaultPesanan, false);
+        // Inisialisasi awal aksi lanjutan
+        if (pesananAwal) {
+            tampilkanPesanan(pesananAwal, false);
+        } else if (daftarPesanan.length > 0) {
+            tampilkanPesanan(daftarPesanan[0], false);
         }
     });
 })();

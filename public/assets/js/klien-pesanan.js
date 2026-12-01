@@ -15,6 +15,10 @@
     const DESAINER = JSON.parse(root.dataset.desainer || '[]');
     const METODE = JSON.parse(root.dataset.metode || '{}');
     const noPesananSukses = (root.dataset.noPesananSukses || '').trim();
+    const cekPembayaranUrl = (root.dataset.cekPembayaranUrl || '').trim();
+    const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content')
+        || document.querySelector('input[name="_token"]')?.value
+        || '';
 
     const form = document.getElementById('formWizardPesanan');
     const judulEl = document.getElementById('judulWizardPesanan');
@@ -39,9 +43,20 @@
 
     const modalSukses = document.getElementById('modalBayarBerhasil');
     const noPesananEl = document.getElementById('nomorPesananHasil');
+    const infoPenugasanHasil = document.getElementById('infoPenugasanHasil');
+    const namaDesainerHasil = document.getElementById('namaDesainerHasil');
+    const statusPengerjaanHasil = document.getElementById('statusPengerjaanHasil');
+
+    const panelStatusMidtrans = document.getElementById('panelStatusMidtrans');
+    const judulStatusMidtrans = document.getElementById('judulStatusMidtrans');
+    const teksStatusMidtrans = document.getElementById('teksStatusMidtrans');
+    const btnCekStatusMidtrans = document.getElementById('btnCekStatusMidtrans');
+    const btnBukaUlangSnap = document.getElementById('btnBukaUlangSnap');
 
     let stepAktif = 1;
     let fileAktif = null;
+    let snapTokenAktif = '';
+    let noPesananAktif = '';
 
     /* ---------------- Utilitas ---------------- */
     function escapeHtml(teks) {
@@ -350,14 +365,17 @@
         });
     });
 
-    /* ---------------- 5. Submit Nyata ke Server (Cpesanan@store) ---------------- */
+    /* ---------------- 5. Submit Nyata Lokal ke Server (Cpesanan@store -> MySQL) ---------------- */
     form.addEventListener('submit', (e) => {
+        setGalat(5, '');
+
         const metode = form.querySelector('input[name="metode_bayar"]:checked')?.value;
         if (!metode || !layananTerpilih()) {
             e.preventDefault();
             setGalat(5, 'Pastikan paket layanan dan metode pembayaran sudah dipilih.');
             return;
         }
+
         if (btnBayarPesan) {
             btnBayarPesan.disabled = true;
             btnBayarPesan.textContent = 'Memproses...';

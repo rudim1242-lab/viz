@@ -246,4 +246,73 @@ class Mpesanan
             return $idPesanan;
         });
     }
+
+    /**
+     * Ambil data klien (nama & email) untuk payload customer_details Midtrans.
+     */
+    public function ambilDataKlienById(int $idKlien): ?object
+    {
+        if (!$this->tabelTersedia('users')) {
+            return null;
+        }
+
+        return DB::table('users')
+            ->select('id', 'name', 'email')
+            ->where('id', $idKlien)
+            ->first();
+    }
+
+    /**
+     * Cari data pesanan berdasarkan no_pesanan beserta nama desainer (jika sudah ditugaskan).
+     */
+    public function cariPesananByNo(string $noPesanan): ?object
+    {
+        if (!$this->tabelTersedia('pesanan')) {
+            return null;
+        }
+
+        return DB::table('pesanan')
+            ->leftJoin('users as desainer', 'pesanan.id_desainer', '=', 'desainer.id')
+            ->select(
+                'pesanan.*',
+                'desainer.name as nama_desainer'
+            )
+            ->where('pesanan.no_pesanan', $noPesanan)
+            ->first();
+    }
+
+    /**
+     * Perbarui status pesanan menjadi Lunas & pembayaran menjadi Terverifikasi secara idempoten.
+     */
+    public function tandaiPembayaranLunas(int $idPesanan, ?string $metodeMidtrans = null): void
+    {
+        DB::transaction(function () use ($idPesanan, $metodeMidtrans) {
+            $pesanan = DB::table('pesanan')->where('id', $idPesanan)->first();
+            if (!$pesanan) {
+                return;
+            }
+
+            $sudahLunas = ($pesanan->status_bayar === 'Lunas');
+
+            DB::table('pesanan')
+                ->where('id', $idPesanan)
+                ->update([
+                    'status_bayar' => 'Lunas',
+                    'updated_at'   => now(),
+                ]);
+
+            $mpembayaran = new Mpembayaran();
+            $mpembayaran->perbaruiStatusVerifikasi($idPesanan, 'Terverifikasi', $metodeMidtrans);
+
+            if (!$sudahLunas) {
+                $infoChannel = $metodeMidtrans ? " ({$metodeMidtrans})" : '';
+                DB::table('riwayat_status_pesanan')->insert([
+                    'id_pesanan' => $idPesanan,
+                    'status'     => $pesanan->status_pengerjaan,
+                    'keterangan' => 'Pembayaran terverifikasi lunas melalui Midtrans' . $infoChannel . '.',
+                    'created_at' => now(),
+                ]);
+            }
+        });
+    }
 }

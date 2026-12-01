@@ -66,6 +66,12 @@
                                     <span>Lacak Pesanan</span>
                                 </a>
                             </li>
+                            <li>
+                                <a class="dropdown-item" href="{{ route('klien.pesanan.tinjau') }}">
+                                    <i class="fa-regular fa-eye"></i>
+                                    <span>Tinjau Hasil &amp; Revisi</span>
+                                </a>
+                            </li>
                         </ul>
                     </li>
                     <li class="nav-item">
@@ -227,7 +233,7 @@
                                     </a>
                                 </li>
                                 <li>
-                                    <a class="dropdown-item tautan-modul-lain" href="#pesanan-saya" data-fitur="Pesanan Saya">
+                                    <a class="dropdown-item" href="{{ route('klien.pesanan.tinjau') }}">
                                         <i class="fa-solid fa-box-open"></i>
                                         <span>Pesanan Saya</span>
                                     </a>
@@ -322,12 +328,26 @@
         <script>
             document.addEventListener('DOMContentLoaded', function () {
                 Swal.fire({
-                    icon: "{{ session('status')['icon'] ?? 'success' }}",
-                    title: "{{ session('status')['judul'] ?? 'Berhasil' }}",
-                    text: "{{ session('status')['pesan'] ?? '' }}",
-                    background: "{{ (session('status')['icon'] ?? 'success') === 'success' ? '#9FED72' : '#FFCB56' }}",
-                    color: "{{ (session('status')['icon'] ?? 'success') === 'success' ? '#143601' : '#3D2800' }}",
+                    icon: @json(session('status')['icon'] ?? 'success'),
+                    title: @json(session('status')['judul'] ?? 'Berhasil'),
+                    text: @json(session('status')['pesan'] ?? ''),
+                    background: @json((session('status')['icon'] ?? 'success') === 'success' ? '#9FED72' : '#FFCB56'),
+                    color: @json((session('status')['icon'] ?? 'success') === 'success' ? '#143601' : '#3D2800'),
                     confirmButtonText: 'Oke'
+                });
+            });
+        </script>
+    @endif
+    @if($errors->any())
+        <script>
+            document.addEventListener('DOMContentLoaded', function () {
+                Swal.fire({
+                    icon: 'warning',
+                    title: 'Validasi Gagal',
+                    html: @json('<ul style="text-align:left;margin:0;padding-left:1.2rem;">' . collect($errors->all())->map(fn ($e) => '<li>' . e($e) . '</li>')->implode('') . '</ul>'),
+                    background: '#FFCB56',
+                    color: '#3D2800',
+                    confirmButtonText: 'Perbaiki'
                 });
             });
         </script>
