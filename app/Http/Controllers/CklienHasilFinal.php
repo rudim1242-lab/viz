@@ -98,30 +98,41 @@ class CklienHasilFinal extends Controller
     {
         $validated = $request->validate([
             'rating' => 'required|integer|min:1|max:5',
-            'ulasan' => 'nullable|string|max:1000',
+            'ulasan' => 'nullable|string|max:500',
         ], [
             'rating.required' => 'Silakan pilih minimal 1 bintang pada Rating Kepuasan Kinerja Desainer.',
             'rating.min'      => 'Rating minimal 1 bintang.',
             'rating.max'      => 'Rating maksimal 5 bintang.',
-            'ulasan.max'      => 'Ulasan maksimal 1000 karakter.',
+            'ulasan.max'      => 'Ulasan maksimal 500 karakter.',
         ]);
 
         $idKlien = $this->idKlienLogin();
         $mfinal = new MklienHasilFinal();
-        $noPesanan = $mfinal->simpanRating(
-            $idKlien,
-            (int) $id,
-            (int) $validated['rating'],
-            $validated['ulasan'] ?? null
-        );
 
-        if (!$noPesanan) {
+        $pesanan = $mfinal->cariMilikKlien($idKlien, (int) $id);
+        if (!$pesanan) {
             return redirect()->route('klien.pesanan.final')->with('status', [
                 'judul' => 'Akses Ditolak',
                 'pesan' => 'Pesanan tidak ditemukan atau bukan milik akun Anda.',
                 'icon'  => 'warning',
             ]);
         }
+
+        $cek = $mfinal->cekKelayakanRating($pesanan);
+        if (!$cek['boleh']) {
+            return redirect()->route('klien.pesanan.final', (int) $id)->with('status', [
+                'judul' => 'Rating Tidak Dapat Diproses',
+                'pesan' => $cek['pesan'],
+                'icon'  => 'warning',
+            ]);
+        }
+
+        $noPesanan = $mfinal->simpanRating(
+            $idKlien,
+            (int) $id,
+            (int) $validated['rating'],
+            $validated['ulasan'] ?? null
+        );
 
         return redirect()->route('klien.pesanan.final', (int) $id)
             ->with('rating_tersimpan', true)

@@ -92,7 +92,8 @@ class Mpublik
     }
 
     /**
-     * Ambil daftar desainer berstatus Aktif dari tabel users untuk bagian Tim Kami.
+     * Ambil daftar desainer berstatus Aktif dari tabel users untuk bagian Tim Kami,
+     * lengkap dengan skor rata-rata rating (AVG) & jumlah ulasan (COUNT) dari tabel pesanan.
      */
     public function desainerAktif(): Collection
     {
@@ -101,12 +102,130 @@ class Mpublik
         }
 
         try {
-            return DB::table('users')
+            $desainer = DB::table('users')
                 ->select('id', 'name', 'spesialisasi', 'status_ketersediaan', 'tipe_desainer')
                 ->where('level', 'desainer')
                 ->where('status_akun', 'Aktif')
                 ->orderBy('name', 'asc')
                 ->get();
+
+            $ratingPerDesainer = [];
+            if ($this->tabelTersedia('pesanan') && Schema::hasColumn('pesanan', 'rating_desainer')) {
+                $agregat = DB::table('pesanan')
+                    ->select(
+                        'id_desainer',
+                        DB::raw('AVG(rating_desainer) as rata_rating'),
+                        DB::raw('COUNT(rating_desainer) as total_ulasan')
+                    )
+                    ->whereNotNull('id_desainer')
+                    ->whereNotNull('rating_desainer')
+                    ->groupBy('id_desainer')
+                    ->get();
+
+                foreach ($agregat as $ag) {
+                    $ratingPerDesainer[(int) $ag->id_desainer] = [
+                        'rata_rating'  => round((float) $ag->rata_rating, 1),
+                        'total_ulasan' => (int) $ag->total_ulasan,
+                    ];
+                }
+            }
+
+            return $desainer->map(function ($row) use ($ratingPerDesainer) {
+                $stat = $ratingPerDesainer[(int) $row->id] ?? ['rata_rating' => 0.0, 'total_ulasan' => 0];
+                $row->rata_rating  = $stat['rata_rating'];
+                $row->total_ulasan = $stat['total_ulasan'];
+                return $row;
+            });
+        } catch (\Throwable $e) {
+            return collect();
+        }
+    }
+
+    /**
+     * Hitung ringkasan rating keseluruhan studio (AVG & COUNT) dari tabel pesanan.
+     */
+    public function ringkasanRating(): array
+    {
+        $hasil = [
+            'rata_rating'  => 0.0,
+            'total_ulasan' => 0,
+        ];
+
+        try {
+            if ($this->tabelTersedia('pesanan') && Schema::hasColumn('pesanan', 'rating_desainer')) {
+                $row = DB::table('pesanan')
+                    ->select(
+                        DB::raw('AVG(rating_desainer) as rata_rating'),
+                        DB::raw('COUNT(rating_desainer) as total_ulasan')
+                    )
+                    ->whereNotNull('rating_desainer')
+                    ->first();
+
+                if ($row) {
+                    $hasil['total_ulasan'] = (int) ($row->total_ulasan ?? 0);
+                    $hasil['rata_rating']  = $hasil['total_ulasan'] > 0
+                        ? round((float) $row->rata_rating, 1)
+                        : 0.0;
+                }
+            }
+        } catch (\Throwable $e) {
+            // Biarkan default 0 saat tabel/kolom belum tersedia
+        }
+
+        return $hasil;
+    }
+
+    /**
+     * Ambil daftar ulasan & rating klien dari tabel pesanan untuk seksi Review Proses #3.
+     */
+    public function daftarUlasanPublik(int $limit = 12): Collection
+    {
+        if (!$this->tabelTersedia('pesanan')) {
+            return collect();
+        }
+
+        try {
+            if (!Schema::hasColumn('pesanan', 'rating_desainer')) {
+                return collect();
+            }
+
+            $adaKolomUlasan = Schema::hasColumn('pesanan', 'ulasan_desainer');
+            $kolom = [
+                'pesanan.id',
+                'pesanan.no_pesanan',
+                'pesanan.nama_proyek',
+                'pesanan.paket_layanan',
+                'pesanan.rating_desainer',
+                'pesanan.updated_at',
+                'klien.name as nama_klien',
+                'desainer.name as nama_desainer',
+                'katalog_layanan.nama_layanan',
+            ];
+            if ($adaKolomUlasan) {
+                $kolom[] = 'pesanan.ulasan_desainer';
+            }
+
+            return DB::table('pesanan')
+                ->leftJoin('users as klien', 'pesanan.id_klien', '=', 'klien.id')
+                ->leftJoin('users as desainer', 'pesanan.id_desainer', '=', 'desainer.id')
+                ->leftJoin('katalog_layanan', 'pesanan.id_layanan', '=', 'katalog_layanan.id')
+                ->select($kolom)
+                ->whereNotNull('pesanan.rating_desainer')
+                ->where(function ($q) {
+                    $q->whereNull('desainer.status_akun')
+                      ->orWhere('desainer.status_akun', 'Aktif');
+                })
+                ->orderBy('pesanan.updated_at', 'desc')
+                ->limit($limit)
+                ->get()
+                ->map(function ($row) {
+                    $row->rating_desainer = (int) $row->rating_desainer;
+                    $row->ulasan_desainer = trim((string) ($row->ulasan_desainer ?? ''));
+                    $row->nama_klien      = $row->nama_klien ?: 'Klien Viz3D';
+                    $row->nama_desainer   = $row->nama_desainer ?: 'Tim Viz3D';
+                    $row->judul_layanan   = $row->nama_layanan ?: ($row->paket_layanan ?: $row->nama_proyek);
+                    return $row;
+                });
         } catch (\Throwable $e) {
             return collect();
         }

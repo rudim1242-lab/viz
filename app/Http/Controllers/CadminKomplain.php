@@ -3,267 +3,196 @@
 namespace App\Http\Controllers;
 
 use App\Models\MadminKomplain;
-use Carbon\Carbon;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\File;
-use Illuminate\Support\Facades\Schema;
 
 /**
- * Controller Modul #11: Menangani Komplain (Admin)
- * - S2-5-a : Melihat Daftar & Detail Tiket Komplain Beserta Bukti
- * - S2-5-b : Memproses & Menyelesaikan Mediasi Komplain Klien-Desainer
+ * Controller Modul #11: Mengelola / Menindaklanjuti Komplain (Role Admin)
+ * - S2-5-a : Melihat Daftar Komplain, Kartu Status, Pencarian, & Filter Kategori
+ * - S2-5-b : Menanggapi & Memperbarui Status Komplain (Diproses / Ditolak / Selesai)
+ * - S2-5-c : Melakukan Proses Refund
+ * - S2-5-d : Melakukan Re-assign Proyek ke Desainer Pengganti
  */
 class CadminKomplain extends Controller
 {
     /**
-     * Catat log perubahan ke tabel riwayat_status jika tabel tersedia.
-     */
-    private function catatRiwayatStatus(int $idPesanan, string $statusBaru, string $keterangan): void
-    {
-        if (Schema::hasTable('riwayat_status')) {
-            DB::table('riwayat_status')->insert([
-                'id_pesanan' => $idPesanan,
-                'aktor'      => 'Admin',
-                'status'     => $statusBaru,
-                'keterangan' => $keterangan,
-                'created_at' => now(),
-                'updated_at' => now(),
-            ]);
-        }
-    }
-
-    /**
-     * S2-5-a: Halaman utama daftar komplain masuk & kartu ringkasan status.
+     * S2-5-a: Halaman utama KELOLA Komplain sesuai Wireframe #11.
      */
     public function index(Request $request)
     {
-        $judul = 'Manajemen Komplain Pesanan';
+        $judul = 'Kelola Komplain';
+        $mkomp = new MadminKomplain();
 
-        $daftarKomplain = collect();
-        $ringkasan = [
-            'semua'    => 0,
-            'menunggu' => 0,
-            'diproses' => 0,
-            'selesai'  => 0,
-        ];
+        $cari     = $request->filled('cari') ? (string) $request->query('cari') : null;
+        $status   = $request->filled('status') ? (string) $request->query('status') : null;
+        $kategori = $request->filled('kategori') ? (string) $request->query('kategori') : null;
 
-        if (Schema::hasTable('komplain')) {
-            $semuaKomplain = MadminKomplain::all();
+        $ringkasanStatus   = $mkomp->ambilRingkasanStatus();
+        $daftarKomplain    = $mkomp->ambilDaftarKomplain($cari, $status, $kategori);
+        $daftarDesainer    = $mkomp->ambilDesainerAktif();
 
-            $ringkasan['semua']    = $semuaKomplain->count();
-            $ringkasan['menunggu'] = $semuaKomplain->where('status_komplain', 'Menunggu Tinjauan')->count();
-            $ringkasan['diproses'] = $semuaKomplain->where('status_komplain', 'Diproses Admin')->count();
-            $ringkasan['selesai']  = $semuaKomplain->where('status_komplain', 'Selesai Dimediasi')->count();
-
-            $query = DB::table('komplain')
-                ->leftJoin('pesanan', 'komplain.id_pesanan', '=', 'pesanan.id')
-                ->leftJoin('layanan', 'pesanan.id_layanan', '=', 'layanan.id')
-                ->leftJoin('users as klien', 'komplain.id_klien', '=', 'klien.id')
-                ->leftJoin('users as desainer', 'pesanan.id_desainer', '=', 'desainer.id')
-                ->select(
-                    'komplain.*',
-                    'pesanan.no_pesanan',
-                    'pesanan.judul_pesanan',
-                    'pesanan.status_pesanan',
-                    'layanan.nama_layanan',
-                    'klien.name as nama_klien',
-                    'desainer.name as nama_desainer'
-                );
-
-            // Filter berdasarkan kartu status
-            if ($request->filled('status') && $request->query('status') !== 'semua') {
-                $query->where('komplain.status_komplain', $request->query('status'));
-            }
-
-            // Pencarian berdasarkan kode komplain, nomor pesanan, atau nama klien
-            if ($request->filled('cari')) {
-                $cari = $request->query('cari');
-                $query->where(function ($q) use ($cari) {
-                    $q->where('komplain.kode_komplain', 'like', '%' . $cari . '%')
-                        ->orWhere('pesanan.no_pesanan', 'like', '%' . $cari . '%')
-                        ->orWhere('klien.name', 'like', '%' . $cari . '%');
-                });
-            }
-
-            $daftarKomplain = $query->orderBy('komplain.created_at', 'desc')->get();
-        }
-
-        return view('admin.komplain.index', compact('judul', 'daftarKomplain', 'ringkasan'));
+        return view('admin.komplain', compact(
+            'judul',
+            'ringkasanStatus',
+            'daftarKomplain',
+            'daftarDesainer'
+        ));
     }
 
     /**
-     * S2-5-a: Menampilkan detail komplain, perbandingan brief vs hasil kerja, & bukti klien.
+     * Endpoint JSON detail 1 tiket komplain untuk modal TINJAU KOMPLAIN (No. Tiket).
      */
-    public function show($id)
+    public function detail($id)
     {
-        $judul = 'Detail Penanganan Komplain';
+        $mkomp  = new MadminKomplain();
+        $detail = $mkomp->ambilDetailKomplain((int) $id);
 
-        $komplain = DB::table('komplain')
-            ->leftJoin('pesanan', 'komplain.id_pesanan', '=', 'pesanan.id')
-            ->leftJoin('layanan', 'pesanan.id_layanan', '=', 'layanan.id')
-            ->leftJoin('users as klien', 'komplain.id_klien', '=', 'klien.id')
-            ->leftJoin('users as desainer', 'pesanan.id_desainer', '=', 'desainer.id')
-            ->select(
-                'komplain.*',
-                'pesanan.no_pesanan',
-                'pesanan.judul_pesanan',
-                'pesanan.paket',
-                'pesanan.brief_pesanan',
-                'pesanan.file_hasil_awal',
-                'pesanan.file_hasil_revisi',
-                'pesanan.sisa_kuota_revisi',
-                'pesanan.status_pesanan',
-                'pesanan.deadline',
-                'layanan.nama_layanan',
-                'klien.name as nama_klien',
-                'klien.email as email_klien',
-                'desainer.name as nama_desainer',
-                'desainer.email as email_desainer'
-            )
-            ->where('komplain.id', $id)
-            ->first();
-
-        if (!$komplain) {
-            return redirect()->route('admin.komplain')->with('status', [
-                'judul' => 'Tidak Ditemukan',
-                'pesan' => 'Data tiket komplain tidak ditemukan.',
-                'icon'  => 'error',
-            ]);
+        if (!$detail) {
+            return response()->json([
+                'status'  => 'error',
+                'message' => 'Data tiket komplain tidak ditemukan.',
+            ], 404);
         }
 
-        $riwayatStatus = collect();
-        if (Schema::hasTable('riwayat_status')) {
-            $riwayatStatus = DB::table('riwayat_status')
-                ->where('id_pesanan', $komplain->id_pesanan)
-                ->orderBy('created_at', 'desc')
-                ->get();
-        }
-
-        return view('admin.komplain.detail', compact('judul', 'komplain', 'riwayatStatus'));
+        return response()->json([
+            'status' => 'success',
+            'data'   => $detail,
+        ]);
     }
 
     /**
-     * Mengunduh lampiran file bukti komplain dari klien.
+     * Mengunduh file bukti lampiran komplain yang diunggah klien.
      */
     public function downloadBukti($id)
     {
-        $komplain = MadminKomplain::findOrFail($id);
+        $mkomp    = new MadminKomplain();
+        $komplain = $mkomp->cariById((int) $id);
 
-        if (empty($komplain->bukti_komplain) || !File::exists(public_path($komplain->bukti_komplain))) {
-            return back()->with('status', [
+        if (!$komplain || empty($komplain->bukti_lampiran) || !File::exists(public_path($komplain->bukti_lampiran))) {
+            return redirect()->route('admin.komplain')->with('status', [
                 'judul' => 'File Tidak Tersedia',
                 'pesan' => 'File bukti komplain tidak ditemukan di server.',
                 'icon'  => 'warning',
             ]);
         }
 
-        return response()->download(public_path($komplain->bukti_komplain));
+        return response()->download(public_path($komplain->bukti_lampiran), basename($komplain->bukti_lampiran));
     }
 
     /**
-     * S2-5-b (Tahap 1): Tandai komplain sedang dalam investigasi/mediasi Admin.
+     * S2-5-b: Simpan tanggapan & ubah status komplain (Diterima / Diproses / Selesai / Ditolak).
      */
-    public function prosesMediasi($id)
+    public function updateStatus(Request $request, $id)
     {
-        $komplain = MadminKomplain::findOrFail($id);
+        $validated = $request->validate([
+            'status_komplain' => 'required|in:Diterima,Diproses,Selesai,Ditolak',
+            'tanggapan_admin' => 'required_if:status_komplain,Ditolak|nullable|string|max:1000',
+        ], [
+            'status_komplain.required'    => 'Status komplain wajib dipilih.',
+            'status_komplain.in'          => 'Pilihan status komplain tidak valid.',
+            'tanggapan_admin.required_if' => 'Alasan penolakan wajib diisi apabila komplain ditolak.',
+            'tanggapan_admin.max'         => 'Tanggapan Admin maksimal 1000 karakter.',
+        ]);
 
-        if ($komplain->status_komplain === 'Selesai Dimediasi') {
-            return back()->with('status', [
-                'judul' => 'Sudah Selesai',
-                'pesan' => 'Tiket komplain ini sudah selesai dimediasi.',
-                'icon'  => 'info',
+        $mkomp = new MadminKomplain();
+        $hasil = $mkomp->simpanTanggapanStatus(
+            (int) $id,
+            (int) Auth::id(),
+            $validated['status_komplain'],
+            $validated['tanggapan_admin'] ?? null
+        );
+
+        if (!$hasil) {
+            return redirect()->route('admin.komplain')->with('status', [
+                'judul' => 'Tidak Ditemukan',
+                'pesan' => 'Tiket komplain tidak ditemukan.',
+                'icon'  => 'error',
             ]);
         }
 
-        $komplain->update([
-            'status_komplain' => 'Diproses Admin',
-        ]);
-
-        $this->catatRiwayatStatus(
-            $komplain->id_pesanan,
-            'Komplain',
-            'Admin mulai meninjau dan memediasi tiket komplain (' . $komplain->kode_komplain . ').'
-        );
-
-        return redirect()->route('admin.komplain.detail', $komplain->id)->with('status', [
-            'judul' => 'Sedang Diproses',
-            'pesan' => 'Status tiket komplain diperbarui menjadi Diproses Admin.',
+        return redirect()->route('admin.komplain')->with('status', [
+            'judul' => 'Status Komplain Diperbarui',
+            'pesan' => "Status komplain {$hasil->no_tiket} berhasil diperbarui menjadi {$hasil->status_komplain} dan notifikasi dikirim ke klien.",
             'icon'  => 'success',
         ]);
     }
 
     /**
-     * S2-5-b (Tahap 2): Tetapkan keputusan akhir mediasi & sinkronkan status pesanan.
+     * S2-5-c: Simpan keputusan Proses Refund pada komplain.
      */
-    public function selesaikanMediasi(Request $request, $id)
+    public function prosesRefund(Request $request, $id)
     {
-        $komplain = MadminKomplain::findOrFail($id);
-
-        $request->validate([
-            'keputusan_mediasi' => 'required|in:Revisi Wajib Desainer,Hasil Dinyatakan Sesuai,Batalkan Pesanan',
-            'tanggapan_admin'   => 'required|string|max:1000',
-            'perpanjang_hari'   => 'nullable|integer|min:0|max:30',
+        $validated = $request->validate([
+            'nominal_refund' => 'required|integer|min:1000',
+            'metode_refund'  => 'required|string|max:80',
+            'catatan_refund' => 'nullable|string|max:1000',
         ], [
-            'keputusan_mediasi.required' => 'Pilih keputusan hasil mediasi terlebih dahulu.',
-            'keputusan_mediasi.in'       => 'Pilihan keputusan mediasi tidak valid.',
-            'tanggapan_admin.required'   => 'Catatan keputusan / tanggapan resmi Admin wajib diisi.',
-            'tanggapan_admin.max'        => 'Tanggapan Admin maksimal 1000 karakter.',
-            'perpanjang_hari.integer'    => 'Tambahan hari deadline harus berupa angka.',
+            'nominal_refund.required' => 'Nominal refund wajib diisi.',
+            'nominal_refund.integer'  => 'Nominal refund harus berupa angka.',
+            'nominal_refund.min'      => 'Nominal refund minimal Rp 1.000.',
+            'metode_refund.required'  => 'Metode pengembalian dana wajib dipilih.',
+            'catatan_refund.max'      => 'Catatan refund maksimal 1000 karakter.',
         ]);
 
-        $keputusan = $request->keputusan_mediasi;
-        $statusPesananBaru = 'Selesai';
-        $keteranganLog = '';
+        $mkomp = new MadminKomplain();
+        $hasil = $mkomp->prosesRefund(
+            (int) $id,
+            (int) Auth::id(),
+            (int) $validated['nominal_refund'],
+            $validated['metode_refund'],
+            $validated['catatan_refund'] ?? null
+        );
 
-        if (Schema::hasTable('pesanan')) {
-            $pesanan = DB::table('pesanan')->where('id', $komplain->id_pesanan)->first();
-
-            if ($pesanan) {
-                $updatePesanan = ['updated_at' => now()];
-
-                if ($keputusan === 'Revisi Wajib Desainer') {
-                    $statusPesananBaru = 'Revisi';
-                    $updatePesanan['status_pesanan'] = 'Revisi';
-                    $updatePesanan['progres'] = 75;
-                    $updatePesanan['catatan_revisi'] = '[Instruksi Mediasi Admin] ' . $request->tanggapan_admin;
-
-                    // Tambah perpanjangan deadline jika admin mengisinya
-                    if ($request->filled('perpanjang_hari') && (int) $request->perpanjang_hari > 0 && !empty($pesanan->deadline)) {
-                        $updatePesanan['deadline'] = Carbon::parse($pesanan->deadline)
-                            ->addDays((int) $request->perpanjang_hari);
-                    }
-
-                    $keteranganLog = 'Mediasi Admin (' . $komplain->kode_komplain . '): Desainer diwajibkan melakukan revisi tanpa memotong kuota klien.';
-                } elseif ($keputusan === 'Hasil Dinyatakan Sesuai') {
-                    $statusPesananBaru = 'Selesai';
-                    $updatePesanan['status_pesanan'] = 'Selesai';
-                    $updatePesanan['progres'] = 100;
-
-                    $keteranganLog = 'Mediasi Admin (' . $komplain->kode_komplain . '): Hasil pengerjaan dinyatakan sesuai brief dan pesanan diselesaikan.';
-                } else {
-                    // Batalkan Pesanan (Refund Klien)
-                    $statusPesananBaru = 'Dibatalkan';
-                    $updatePesanan['status_pesanan'] = 'Dibatalkan';
-
-                    $keteranganLog = 'Mediasi Admin (' . $komplain->kode_komplain . '): Pesanan dibatalkan dan diproses pengembalian dana (refund) ke klien.';
-                }
-
-                DB::table('pesanan')->where('id', $pesanan->id)->update($updatePesanan);
-            }
+        if (!$hasil) {
+            return redirect()->route('admin.komplain')->with('status', [
+                'judul' => 'Tidak Ditemukan',
+                'pesan' => 'Tiket komplain tidak ditemukan.',
+                'icon'  => 'error',
+            ]);
         }
 
-        $komplain->update([
-            'keputusan_mediasi' => $keputusan,
-            'tanggapan_admin'   => $request->tanggapan_admin,
-            'status_komplain'   => 'Selesai Dimediasi',
+        return redirect()->route('admin.komplain')->with('status', [
+            'judul' => 'Refund Berhasil Diproses',
+            'pesan' => "Pengembalian dana untuk komplain {$hasil->no_tiket} telah disimpan dan notifikasi dikirim ke klien.",
+            'icon'  => 'success',
+        ]);
+    }
+
+    /**
+     * S2-5-d: Alihkan proyek (Re-assign Desainer) ke desainer pengganti aktif.
+     */
+    public function reassignDesainer(Request $request, $id)
+    {
+        $validated = $request->validate([
+            'id_desainer_pengganti' => 'required|integer',
+            'alasan_pengalihan'     => 'required|string|min:5|max:1000',
+        ], [
+            'id_desainer_pengganti.required' => 'Pilih desainer pengganti terlebih dahulu.',
+            'alasan_pengalihan.required'     => 'Alasan pengalihan proyek wajib diisi.',
+            'alasan_pengalihan.min'          => 'Alasan pengalihan minimal 5 karakter.',
+            'alasan_pengalihan.max'          => 'Alasan pengalihan maksimal 1000 karakter.',
         ]);
 
-        $this->catatRiwayatStatus($komplain->id_pesanan, $statusPesananBaru, $keteranganLog);
+        $mkomp = new MadminKomplain();
+        $hasil = $mkomp->prosesReassign(
+            (int) $id,
+            (int) Auth::id(),
+            (int) $validated['id_desainer_pengganti'],
+            $validated['alasan_pengalihan']
+        );
 
-        return redirect()->route('admin.komplain.detail', $komplain->id)->with('status', [
-            'judul' => 'Mediasi Selesai',
-            'pesan' => 'Keputusan mediasi telah disimpan dan status pesanan diperbarui.',
+        if (!$hasil) {
+            return redirect()->route('admin.komplain')->with('status', [
+                'judul' => 'Gagal Re-assign',
+                'pesan' => 'Tiket komplain atau desainer pengganti aktif tidak ditemukan.',
+                'icon'  => 'error',
+            ]);
+        }
+
+        return redirect()->route('admin.komplain')->with('status', [
+            'judul' => 'Proyek Berhasil Dialihkan',
+            'pesan' => "Komplain {$hasil->no_tiket} telah diselesaikan dengan pengalihan desainer baru.",
             'icon'  => 'success',
         ]);
     }

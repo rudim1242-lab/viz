@@ -236,15 +236,112 @@
         </div>
     </section>
 
-    {{-- ==================== 6. REVIEW PARA DESAINER & 3D ARTIST (Wireframe 3) ==================== --}}
+    {{-- ==================== 6. REVIEW PARA DESAINER & 3D ARTIST (Wireframe 3 — Data DB pesanan) ==================== --}}
+    @php
+        $rataRatingStudio = (float) ($ringkasanRating['rata_rating'] ?? 0);
+        $totalUlasanStudio = (int) ($ringkasanRating['total_ulasan'] ?? 0);
+    @endphp
     <section class="review" id="review" aria-labelledby="judulReviewDesainer">
-        <h2 class="judul-seksi mb-3" id="judulReviewDesainer">Review Para Desainer &amp; 3D Artist</h2>
-        <p class="text-center text-secondary">
-            Ulasan klien yang telah menyelesaikan pesanan akan tampil otomatis di bagian ini.
-        </p>
+        <h2 class="judul-seksi mb-2" id="judulReviewDesainer">Review Para Desainer &amp; 3D Artist</h2>
+
+        {{-- Ringkasan Skor Rata-rata & Jumlah Ulasan dari MySQL --}}
+        <div class="d-flex align-items-center justify-content-center flex-wrap gap-2 mb-4">
+            <div class="d-inline-flex align-items-center gap-2 px-3 py-2 rounded-pill bg-white border shadow-sm">
+                <span class="rv-bintang mb-0" style="font-size:1rem;">
+                    @for ($s = 1; $s <= 5; $s++)
+                        <i class="{{ $s <= round($rataRatingStudio) ? 'fa-solid' : 'fa-regular' }} fa-star"></i>
+                    @endfor
+                </span>
+                @if ($totalUlasanStudio > 0)
+                    <strong class="text-dark">{{ number_format($rataRatingStudio, 1) }} / 5.0</strong>
+                    <span class="text-secondary small">({{ $totalUlasanStudio }} ulasan klien)</span>
+                @else
+                    <strong class="text-dark">0.0 / 5.0</strong>
+                    <span class="text-secondary small">(Belum ada ulasan)</span>
+                @endif
+            </div>
+        </div>
+
+        @if (isset($daftarUlasan) && $daftarUlasan->isNotEmpty())
+            {{-- Toolbar Pencarian & Filter Bintang sesuai Wireframe 3 --}}
+            <div class="rv-toolbar">
+                <div class="rv-cari">
+                    <i class="fa-solid fa-magnifying-glass"></i>
+                    <input type="search" id="inputCariReview" placeholder="Cari ulasan berdasarkan nama desainer, layanan, atau kata kunci..." autocomplete="off">
+                </div>
+                <div class="rv-bintang-filter" role="group" aria-label="Filter rating bintang">
+                    <button type="button" class="rv-filter-btn active" data-bintang="0">Semua</button>
+                    @for ($b = 5; $b >= 1; $b--)
+                        <button type="button" class="rv-filter-btn" data-bintang="{{ $b }}">
+                            <i class="fa-solid fa-star"></i> {{ $b }}
+                        </button>
+                    @endfor
+                </div>
+            </div>
+
+            {{-- Slider Kartu Ulasan --}}
+            <div class="rv-slider">
+                <button type="button" class="nav-ikon-btn" id="btnReviewPrev" aria-label="Ulasan Sebelumnya">
+                    <i class="fa-solid fa-chevron-left"></i>
+                </button>
+
+                <div class="rv-track" id="trackReview">
+                    @foreach ($daftarUlasan as $rv)
+                        @php
+                            $teksCari = strtolower(trim(
+                                ($rv->nama_desainer ?? '') . ' ' .
+                                ($rv->nama_klien ?? '') . ' ' .
+                                ($rv->judul_layanan ?? '') . ' ' .
+                                ($rv->nama_proyek ?? '') . ' ' .
+                                ($rv->ulasan_desainer ?? '')
+                            ));
+                        @endphp
+                        <article class="rv-kartu" data-bintang="{{ $rv->rating_desainer }}" data-pencarian="{{ $teksCari }}">
+                            <i class="fa-solid fa-quote-right rv-kutip" aria-hidden="true"></i>
+
+                            <div class="rv-bintang" aria-label="Rating {{ $rv->rating_desainer }} dari 5 bintang">
+                                @for ($s = 1; $s <= 5; $s++)
+                                    <i class="{{ $s <= $rv->rating_desainer ? 'fa-solid' : 'fa-regular' }} fa-star"></i>
+                                @endfor
+                            </div>
+
+                            <h3 class="rv-judul">{{ $rv->judul_layanan }}</h3>
+                            <p class="rv-teks">
+                                {{ $rv->ulasan_desainer !== '' ? '“' . $rv->ulasan_desainer . '”' : 'Klien memberikan rating kepuasan ' . $rv->rating_desainer . '/5 bintang untuk hasil desain ini.' }}
+                            </p>
+
+                            <div class="rv-klien">
+                                <span class="rv-avatar">{{ strtoupper(substr($rv->nama_klien, 0, 2)) }}</span>
+                                <div>
+                                    <strong>{{ $rv->nama_klien }}</strong>
+                                    <small>{{ $rv->nama_proyek }}</small>
+                                </div>
+                            </div>
+
+                            <div class="rv-desainer">
+                                <i class="fa-solid fa-palette"></i>
+                                Desainer: <strong>{{ $rv->nama_desainer }}</strong>
+                            </div>
+                        </article>
+                    @endforeach
+                </div>
+
+                <button type="button" class="nav-ikon-btn" id="btnReviewNext" aria-label="Ulasan Berikutnya">
+                    <i class="fa-solid fa-chevron-right"></i>
+                </button>
+            </div>
+
+            <p class="text-center text-secondary mt-3 mb-0" id="reviewKosongMsg" hidden>
+                Tidak ada ulasan yang cocok dengan filter atau pencarian Anda.
+            </p>
+        @else
+            <p class="text-center text-secondary mb-0">
+                Ulasan klien yang telah menyelesaikan pesanan akan tampil otomatis di bagian ini.
+            </p>
+        @endif
     </section>
 
-    {{-- ==================== 7. DESAINER & 3D ARTIST KAMI (Wireframe 3 — Data DB users aktif) ==================== --}}
+    {{-- ==================== 7. DESAINER & 3D ARTIST KAMI (Wireframe 3 — Data DB users aktif + rating pesanan) ==================== --}}
     <section class="team-wrap container" id="team" aria-labelledby="judulTimDesainer">
         <h2 class="judul-seksi mb-4" id="judulTimDesainer">Desainer &amp; 3D Artist Kami</h2>
 
@@ -263,8 +360,14 @@
                                 <h3 class="desainer-card__name">{{ $ds->name }}</h3>
                                 <div class="desainer-card__spec">{{ $ds->spesialisasi ?: 'Desain Grafis & 3D' }}</div>
                                 <div class="desainer-card__rating">
-                                    <i class="fa-solid fa-circle-check" style="color:#10b981;"></i>
-                                    <span>{{ ucfirst($ds->tipe_desainer ?? 'Desainer') }} Aktif</span>
+                                    @if ((int) ($ds->total_ulasan ?? 0) > 0)
+                                        <i class="fa-solid fa-star"></i>
+                                        <span>{{ number_format((float) $ds->rata_rating, 1) }}</span>
+                                        <small class="text-secondary fw-normal">({{ (int) $ds->total_ulasan }} ulasan)</small>
+                                    @else
+                                        <i class="fa-regular fa-star"></i>
+                                        <span class="text-secondary fw-normal">Belum ada ulasan</span>
+                                    @endif
                                 </div>
                             </div>
                         </article>

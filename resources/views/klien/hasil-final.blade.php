@@ -11,7 +11,8 @@
       data-no="{{ $pesananFinal['no_pesanan'] ?? '' }}"
       data-desainer="{{ $pesananFinal['desainer'] ?? '' }}"
       data-rating-awal="{{ $pesananFinal['rating_desainer'] ?? 0 }}"
-      data-rating-flash="{{ $ratingTersimpanFlash ? '1' : '0' }}">
+      data-rating-flash="{{ $ratingTersimpanFlash ? '1' : '0' }}"
+      data-url-komplain="{{ !empty($pesananFinal['id']) ? route('klien.komplain', ['pesanan_id' => $pesananFinal['id']]) : route('klien.komplain') }}">
 
     {{-- Navigasi Atas & Judul Halaman sesuai Wireframe 13 --}}
     <div class="hf-header-bar">
@@ -31,7 +32,7 @@
                     @foreach ($daftarPesananFinal as $item)
                         <option value="{{ route('klien.pesanan.final', $item['id']) }}"
                                 @selected((int) $item['id'] === (int) $pesananFinal['id'])>
-                            {{ $item['no_pesanan'] }} — {{ $item['nama_proyek'] }}
+                            {{ $item['no_pesanan'] }} — {{ $item['nama_proyek'] }}@if (!empty($item['rating_desainer'])) (★ {{ $item['rating_desainer'] }}/5)@endif
                         </option>
                     @endforeach
                 </select>
@@ -277,7 +278,7 @@
 
                             <div class="hf-ulasan-blok">
                                 <label for="inputUlasanDesainer" class="hf-field-lbl">Ulasan (Opsional)</label>
-                                <textarea id="inputUlasanDesainer" name="ulasan" rows="3"
+                                <textarea id="inputUlasanDesainer" name="ulasan" rows="3" maxlength="500"
                                           placeholder="Bagikan pengalaman Anda bekerja sama dengan desainer..."
                                           @readonly($sudahRating)>{{ old('ulasan', $pesananFinal['ulasan_desainer']) }}</textarea>
                             </div>
@@ -296,19 +297,19 @@
         </div>
 
         {{-- ==================== POPUP KONFIRMASI Kirim Rating sesuai Wireframe 13 ==================== --}}
-        <dialog class="dlg-publik" id="dlgKonfirmasiRating" aria-labelledby="judulDlgKonfirmasiRating">
-            <div class="dlg-publik__kepala">
-                <h2 id="judulDlgKonfirmasiRating">KONFIRMASI Kirim Rating</h2>
+        <dialog class="dlg-publik" id="dlgKonfirmasiRating" style="width:min(440px,calc(100vw - 2rem));" aria-labelledby="judulDlgKonfirmasiRating">
+            <div class="dlg-publik__head" style="border-bottom:0;padding-bottom:0;">
+                <span></span>
                 <button type="button" class="nav-ikon-btn" data-tutup-dlg-final="dlgKonfirmasiRating" aria-label="Tutup">
                     <i class="fa-solid fa-xmark"></i>
                 </button>
             </div>
 
-            <div class="dlg-publik__isi" style="text-align:center;padding:1.65rem 1.4rem;">
+            <div class="dlg-publik__body" style="text-align:center;padding-top:.25rem;">
                 <div class="hf-dlg-ikon">
                     <i class="fa-solid fa-star"></i>
                 </div>
-                <h3 style="margin:.75rem 0 .4rem;font-size:1.05rem;font-weight:700;color:#111827;">KONFIRMASI Kirim Rating</h3>
+                <h3 id="judulDlgKonfirmasiRating" style="margin:.75rem 0 .4rem;font-size:1.1rem;font-weight:700;color:#111827;">KONFIRMASI Kirim Rating</h3>
                 <p style="margin:0;font-size:.9rem;color:#4b5563;line-height:1.5;">
                     Terima kasih! Ulasan dan rating untuk desainer berhasil disimpan.
                 </p>
@@ -319,8 +320,8 @@
                 </div>
             </div>
 
-            <div class="dlg-publik__kaki" style="justify-content:flex-start;">
-                <button type="button" class="btn-batal" data-tutup-dlg-final="dlgKonfirmasiRating">Keluar</button>
+            <div class="dlg-publik__foot" style="justify-content:flex-start;">
+                <button type="button" class="btn-batal" data-tutup-dlg-final="dlgKonfirmasiRating" style="min-height:38px;">Keluar</button>
             </div>
         </dialog>
     @endif

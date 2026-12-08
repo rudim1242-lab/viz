@@ -66,12 +66,6 @@
                                     <span>Lacak Pesanan</span>
                                 </a>
                             </li>
-                            <li>
-                                <a class="dropdown-item" href="{{ route('klien.pesanan.tinjau') }}">
-                                    <i class="fa-regular fa-eye"></i>
-                                    <span>Tinjau Hasil &amp; Revisi</span>
-                                </a>
-                            </li>
                         </ul>
                     </li>
                     <li class="nav-item">
@@ -239,7 +233,7 @@
                                     </a>
                                 </li>
                                 <li>
-                                    <a class="dropdown-item tautan-modul-lain" href="#komplain-saya" data-fitur="Komplain Saya">
+                                    <a class="dropdown-item" href="{{ route('klien.komplain') }}">
                                         <i class="fa-solid fa-circle-exclamation"></i>
                                         <span>Komplain Saya</span>
                                     </a>

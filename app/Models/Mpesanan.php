@@ -199,6 +199,23 @@ class Mpesanan
     }
 
     /**
+     * Validasi apakah ID user klien benar-benar ada pada tabel users.
+     */
+    public function cariKlienValidById(int $idKlien): ?int
+    {
+        if ($idKlien <= 0 || !$this->tabelTersedia('users')) {
+            return null;
+        }
+
+        $row = DB::table('users')
+            ->select('id')
+            ->where('id', $idKlien)
+            ->first();
+
+        return $row ? (int) $row->id : null;
+    }
+
+    /**
      * Ambil ID klien fallback (user level 'klien' pertama) saat pengujian tanpa sesi login.
      */
     public function ambilIdKlienFallback(): ?int

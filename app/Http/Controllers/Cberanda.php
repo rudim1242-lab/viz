@@ -25,6 +25,8 @@ class Cberanda extends Controller
         $portoGrafis = $mpublik->portofolioPublik('Desain Grafis', 6);
         $porto3d = $mpublik->portofolioPublik('3D Modelling', 6);
         $daftarDesainer = $mpublik->desainerAktif();
+        $ringkasanRating = $mpublik->ringkasanRating();
+        $daftarUlasan = $mpublik->daftarUlasanPublik(12);
         $chatbotAktif = $massistant->statusOperasional();
 
         return view('publik.beranda', compact(
@@ -35,6 +37,8 @@ class Cberanda extends Controller
             'portoGrafis',
             'porto3d',
             'daftarDesainer',
+            'ringkasanRating',
+            'daftarUlasan',
             'chatbotAktif'
         ));
     }

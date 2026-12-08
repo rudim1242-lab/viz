@@ -21,6 +21,7 @@
          data-url-detail="{{ url('/pesanan/lacak/__ID__/detail') }}"
          data-url-tinjau="{{ url('/pesanan/tinjau-hasil/__ID__') }}"
          data-url-final="{{ url('/pesanan/hasil-final/__ID__') }}"
+         data-url-komplain="{{ route('klien.komplain') }}"
          data-url-buat="{{ route('klien.pesanan.buat') }}">
     <div class="container">
 
@@ -240,4 +241,26 @@
 
 @push('skrip')
     <script src="{{ asset('assets/js/klien-lacak-pesanan.js') }}"></script>
+    @if (session('midtrans_pending.no_pesanan'))
+        <script>
+            document.addEventListener('DOMContentLoaded', function () {
+                if (typeof Swal === 'undefined') return;
+                var noPesanan = @json(session('midtrans_pending.no_pesanan'));
+                var urlCek = @json(route('pesanan.pembayaran.selesai')) + '?order_id=' + encodeURIComponent(noPesanan);
+                Swal.fire({
+                    icon: 'warning',
+                    title: 'Menunggu Pembayaran (' + noPesanan + ')',
+                    text: 'Pembayaran untuk pesanan ini masih berstatus PENDING di Midtrans. Selesaikan pembayaran lalu klik "Cek Status Pembayaran".',
+                    showCancelButton: true,
+                    confirmButtonText: 'Cek Status Pembayaran',
+                    cancelButtonText: 'Tutup',
+                    confirmButtonColor: '#00B7CD'
+                }).then(function (res) {
+                    if (res.isConfirmed) {
+                        window.location.href = urlCek;
+                    }
+                });
+            });
+        </script>
+    @endif
 @endpush

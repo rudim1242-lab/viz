@@ -41,7 +41,13 @@
       data-metode='@json($metodeBayar)'
       data-kategori-awal="{{ old('kategori', $kategoriAwal ?? 'Desain Grafis') }}"
       data-no-pesanan-sukses="{{ $suksesPesanan['no_pesanan'] ?? '' }}"
-      data-cek-pembayaran-url="{{ route('pesanan.cek-pembayaran') }}">
+      data-cek-pembayaran-url="{{ route('pesanan.cek-pembayaran') }}"
+      data-api-snap-url="{{ url('/api/v1/pembayaran/snap') }}"
+      data-api-status-base="{{ url('/api/v1/pembayaran') }}"
+      data-pembayaran-selesai-url="{{ route('pesanan.pembayaran.selesai') }}"
+      data-pending-no-pesanan="{{ session('midtrans_pending.no_pesanan', '') }}"
+      data-klien-id="{{ Auth::id() ?? '' }}"
+      data-midtrans-enabled="{{ filter_var(config('services.midtrans.enabled', true), FILTER_VALIDATE_BOOLEAN) ? '1' : '0' }}">
 
     <div class="od-card">
         {{-- Judul Kartu (Berubah menjadi "Pembayaran" di Langkah 5 sesuai Wireframe 4) --}}
@@ -309,6 +315,26 @@
 
                 <p class="od-galat mt-2" data-galat-step="5"></p>
 
+                <div class="p-3 rounded-3 border bg-light mt-3" id="panelStatusMidtrans" hidden>
+                    <div class="d-flex align-items-start gap-2 mb-2">
+                        <i class="fa-solid fa-clock text-warning mt-1"></i>
+                        <div>
+                            <strong class="d-block small" id="judulStatusMidtrans">Menunggu Pembayaran</strong>
+                            <small class="text-secondary d-block" id="teksStatusMidtrans">
+                                Selesaikan pembayaran melalui Midtrans, lalu klik "Cek Status Pembayaran" untuk verifikasi.
+                            </small>
+                        </div>
+                    </div>
+                    <div class="d-flex flex-wrap gap-2 mt-2">
+                        <button type="button" class="od-btn" id="btnCekStatusMidtrans" style="min-height:38px;padding:0 1rem;font-size:.86rem;">
+                            <i class="fa-solid fa-rotate me-1"></i> Cek Status Pembayaran
+                        </button>
+                        <button type="button" class="od-btn-kembali" id="btnBukaUlangSnap" style="min-height:38px;padding:0 1rem;font-size:.86rem;">
+                            <i class="fa-solid fa-credit-card me-1"></i> Lanjutkan Pembayaran
+                        </button>
+                    </div>
+                </div>
+
                 <div class="od-nav">
                     <button type="button" class="od-btn-kembali" data-kembali>Kembali</button>
                     <button type="submit" class="od-btn" id="btnBayarPesan">Bayar dan Pesan</button>
@@ -353,10 +379,10 @@
 @endsection
 
 @push('skrip')
-    @if (config('services.midtrans.enabled', false))
+    @if (filter_var(config('services.midtrans.enabled', true), FILTER_VALIDATE_BOOLEAN))
         @php
             $midtransClientKey = trim((string) config('services.midtrans.client_key'));
-            $midtransSandbox = !config('services.midtrans.is_production', false)
+            $midtransSandbox = !filter_var(config('services.midtrans.is_production', false), FILTER_VALIDATE_BOOLEAN)
                 || str_starts_with($midtransClientKey, 'SB-');
             $snapJsUrl = $midtransSandbox
                 ? 'https://app.sandbox.midtrans.com/snap/snap.js'

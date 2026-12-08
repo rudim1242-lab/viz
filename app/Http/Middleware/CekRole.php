@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Models\MadminKelolaDesainer;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -23,7 +24,42 @@ class CekRole
         }
 
         $user = Auth::user();
-        $levelUser = strtolower((string) ($user->level ?? 'klien'));
+        $levelUser = strtolower(trim((string) ($user->level ?? 'klien')));
+
+        // Cek status live akun desainer (S2-7-d): jika dinonaktifkan Admin, paksa logout segera
+        if ($levelUser === 'desainer') {
+            $idUser = (int) ($user->id ?? 0);
+            $email  = isset($user->email) ? (string) $user->email : null;
+
+            if ($idUser > 0 && MadminKelolaDesainer::apakahDesainerNonaktif($idUser, $email)) {
+                Auth::logout();
+                $request->session()->invalidate();
+                $request->session()->regenerateToken();
+
+                return redirect()->route('login')->with('status', [
+                    'judul' => 'Akun Desainer Dinonaktifkan',
+                    'pesan' => 'Akun desainer Anda telah dinonaktifkan oleh Admin. Anda tidak dapat masuk ke sistem.',
+                    'icon'  => 'error',
+                ]);
+            }
+
+            $statusLive = $idUser > 0
+                ? (MadminKelolaDesainer::ambilStatusAkunLive($idUser, $email) ?? (string) ($user->status_akun ?? 'Aktif'))
+                : (string) ($user->status_akun ?? 'Aktif');
+
+            if (strtolower(trim($statusLive)) !== 'aktif') {
+                Auth::logout();
+                $request->session()->invalidate();
+                $request->session()->regenerateToken();
+
+                return redirect()->route('login')->with('status', [
+                    'judul' => 'Akun Belum Aktif',
+                    'pesan' => 'Status akun desainer Anda saat ini: ' . $statusLive . '.',
+                    'icon'  => 'warning',
+                ]);
+            }
+        }
+
         $rolesDiizinkan = array_map('strtolower', $roles);
 
         if (!empty($rolesDiizinkan) && !in_array($levelUser, $rolesDiizinkan, true)) {
@@ -36,15 +72,6 @@ class CekRole
             return redirect($tujuan)->with('status', [
                 'judul' => 'Akses Ditolak',
                 'pesan' => 'Akun Anda (' . ucfirst($levelUser) . ') tidak memiliki izin untuk mengakses halaman tersebut.',
-                'icon'  => 'warning',
-            ]);
-        }
-
-        // Pastikan akun desainer berstatus Aktif sebelum masuk Panel Desainer
-        if ($levelUser === 'desainer' && strtolower((string) ($user->status_akun ?? 'Aktif')) !== 'aktif') {
-            return redirect()->route('publik.beranda')->with('status', [
-                'judul' => 'Akun Belum Aktif',
-                'pesan' => 'Status akun desainer Anda saat ini: ' . ($user->status_akun ?? 'Menunggu Verifikasi Admin') . '.',
                 'icon'  => 'warning',
             ]);
         }

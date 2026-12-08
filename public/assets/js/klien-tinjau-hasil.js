@@ -98,12 +98,7 @@
 
     /* ---------------- 3. Tombol Komplain ---------------- */
     btnKomplain?.addEventListener('click', () => {
-        Swal.fire({
-            icon: 'info',
-            title: 'Pengajuan Komplain',
-            text: 'Fitur Komplain Saya akan tersedia pada Modul #10 (Wireframe 10).',
-            confirmButtonText: 'Mengerti'
-        });
+        window.location.href = root.dataset.urlKomplain || '/komplain';
     });
 
     /* ---------------- 4. Ajukan Revisi & Isi Ulang Kuota (S4-7-a & S4-9-a -> MySQL) ---------------- */

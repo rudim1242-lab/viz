@@ -105,10 +105,8 @@
 
         if (btnKomplain) {
             btnKomplain.addEventListener('click', function () {
-                notifPeringatan(
-                    'Ajukan Komplain (' + noPesanan + ')',
-                    'Form pengajuan komplain untuk pesanan ini akan tersedia pada modul #10 (Komplain Saya).'
-                );
+                var urlKomplain = halaman.dataset.urlKomplain || '/komplain';
+                window.location.href = urlKomplain;
             });
         }
 

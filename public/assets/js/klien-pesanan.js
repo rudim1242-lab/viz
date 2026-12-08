@@ -15,10 +15,12 @@
     const DESAINER = JSON.parse(root.dataset.desainer || '[]');
     const METODE = JSON.parse(root.dataset.metode || '{}');
     const noPesananSukses = (root.dataset.noPesananSukses || '').trim();
-    const cekPembayaranUrl = (root.dataset.cekPembayaranUrl || '').trim();
-    const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content')
-        || document.querySelector('input[name="_token"]')?.value
-        || '';
+    const apiSnapUrl = (root.dataset.apiSnapUrl || '/api/v1/pembayaran/snap').trim();
+    const apiStatusBase = (root.dataset.apiStatusBase || '/api/v1/pembayaran').replace(/\/+$/, '');
+    const pembayaranSelesaiUrl = (root.dataset.pembayaranSelesaiUrl || '/pesanan/pembayaran-selesai').trim();
+    const pendingNoPesanan = (root.dataset.pendingNoPesanan || '').trim();
+    const klienIdLogin = (root.dataset.klienId || '').trim();
+    const midtransEnabled = root.dataset.midtransEnabled !== '0';
 
     const form = document.getElementById('formWizardPesanan');
     const judulEl = document.getElementById('judulWizardPesanan');
@@ -57,6 +59,8 @@
     let fileAktif = null;
     let snapTokenAktif = '';
     let noPesananAktif = '';
+    let desainerAktif = '';
+    let statusPengerjaanAktif = '';
 
     /* ---------------- Utilitas ---------------- */
     function escapeHtml(teks) {
@@ -365,24 +369,295 @@
         });
     });
 
-    /* ---------------- 5. Submit Nyata Lokal ke Server (Cpesanan@store -> MySQL) ---------------- */
-    form.addEventListener('submit', (e) => {
+    /* ---------------- 5. Integrasi REST API Midtrans Snap Sandbox (/api/v1/pembayaran/...) ---------------- */
+    function tampilkanModalSukses(noPesanan, namaDesainer, statusPengerjaan) {
+        if (panelStatusMidtrans) panelStatusMidtrans.hidden = true;
+        if (noPesananEl) noPesananEl.textContent = noPesanan || '-';
+        if (namaDesainerHasil) namaDesainerHasil.textContent = namaDesainer || 'Antrean Penugasan Admin';
+        if (statusPengerjaanHasil) statusPengerjaanHasil.textContent = statusPengerjaan || 'Antrean';
+        if (infoPenugasanHasil) infoPenugasanHasil.hidden = false;
+
+        if (modalSukses) {
+            if (typeof modalSukses.showModal === 'function') {
+                if (!modalSukses.open) modalSukses.showModal();
+            } else {
+                modalSukses.setAttribute('open', '');
+            }
+        }
+    }
+
+    function tampilkanPanelStatus(judul, teks) {
+        if (!panelStatusMidtrans) return;
+        panelStatusMidtrans.hidden = false;
+        if (judulStatusMidtrans) judulStatusMidtrans.textContent = judul;
+        if (teksStatusMidtrans) teksStatusMidtrans.textContent = teks;
+    }
+
+    function pulihkanTombolBayar() {
+        if (!btnBayarPesan) return;
+        btnBayarPesan.disabled = false;
+        btnBayarPesan.textContent = 'Bayar dan Pesan';
+    }
+
+    async function cekStatusKeServer(otomatisDariSukses) {
+        if (!noPesananAktif) return;
+
+        if (btnCekStatusMidtrans) {
+            btnCekStatusMidtrans.disabled = true;
+            btnCekStatusMidtrans.innerHTML = '<i class="fa-solid fa-spinner fa-spin me-1"></i> Memeriksa...';
+        }
+
+        try {
+            const url = `${apiStatusBase}/${encodeURIComponent(noPesananAktif)}/status`;
+            const res = await fetch(url, {
+                method: 'GET',
+                headers: { 'Accept': 'application/json' },
+            });
+            const json = await res.json().catch(() => ({}));
+            const d = json.data || {};
+
+            if (res.ok && json.status === 'success' && d.lunas) {
+                tampilkanModalSukses(
+                    d.no_pesanan || noPesananAktif,
+                    d.desainer || desainerAktif,
+                    d.status_pengerjaan || statusPengerjaanAktif
+                );
+                return;
+            }
+
+            if (otomatisDariSukses) {
+                tampilkanModalSukses(
+                    d.no_pesanan || noPesananAktif,
+                    d.desainer || desainerAktif,
+                    d.status_pengerjaan || statusPengerjaanAktif
+                );
+                return;
+            }
+
+            const pesan = json.message || 'Pembayaran masih menunggu konfirmasi Midtrans.';
+            tampilkanPanelStatus('Menunggu Pembayaran (' + noPesananAktif + ')', pesan);
+            if (typeof Swal !== 'undefined') {
+                Swal.fire({
+                    icon: 'info',
+                    title: 'Status Pembayaran',
+                    text: pesan,
+                    confirmButtonText: 'Mengerti',
+                });
+            }
+        } catch (err) {
+            const pesanErr = 'Gagal memeriksa status pembayaran ke server. Coba beberapa saat lagi.';
+            tampilkanPanelStatus('Gagal Memeriksa Status', pesanErr);
+        } finally {
+            if (btnCekStatusMidtrans) {
+                btnCekStatusMidtrans.disabled = false;
+                btnCekStatusMidtrans.innerHTML = '<i class="fa-solid fa-rotate me-1"></i> Cek Status Pembayaran';
+            }
+        }
+    }
+
+    function tampilkanSwalStatusMidtrans(icon, judul, teks) {
+        if (typeof Swal === 'undefined') return;
+        Swal.fire({
+            icon: icon,
+            title: judul,
+            text: teks,
+            showDenyButton: true,
+            showCancelButton: true,
+            confirmButtonText: 'Cek Status Pembayaran',
+            denyButtonText: 'Lanjutkan Pembayaran',
+            cancelButtonText: 'Tutup',
+            confirmButtonColor: '#00B7CD',
+            denyButtonColor: '#FF8C00',
+        }).then((result) => {
+            if (result.isConfirmed) {
+                cekStatusKeServer(false);
+            } else if (result.isDenied) {
+                bukaPopupSnap();
+            }
+        });
+    }
+
+    function bukaPopupSnap() {
+        if (!snapTokenAktif) {
+            setGalat(5, 'Snap Token belum tersedia. Silakan klik "Bayar dan Pesan" kembali.');
+            return;
+        }
+
+        if (typeof window.snap === 'undefined' || typeof window.snap.pay !== 'function') {
+            setGalat(5, 'Library Midtrans Snap (snap.js) gagal dimuat. Periksa koneksi internet dan MIDTRANS_CLIENT_KEY.');
+            tampilkanPanelStatus(
+                'Menunggu Pembayaran (' + noPesananAktif + ')',
+                'Script Midtrans Snap belum termuat. Anda dapat memeriksa status atau memuat ulang halaman.'
+            );
+            pulihkanTombolBayar();
+            return;
+        }
+
+        window.snap.pay(snapTokenAktif, {
+            onSuccess: async function (result) {
+                const orderId = (result && result.order_id) ? String(result.order_id).trim() : noPesananAktif;
+                if (orderId) {
+                    try {
+                        await fetch(`${apiStatusBase}/${encodeURIComponent(orderId)}/status`, {
+                            method: 'GET',
+                            headers: { 'Accept': 'application/json' },
+                        });
+                    } catch (e) {
+                        // Tetap lanjutkan redirect agar server memverifikasi ulang pada /pesanan/pembayaran-selesai
+                    }
+                    window.location.href = `${pembayaranSelesaiUrl}?order_id=${encodeURIComponent(orderId)}`;
+                    return;
+                }
+                cekStatusKeServer(true);
+                pulihkanTombolBayar();
+            },
+            onPending: function () {
+                const judul = 'Menunggu Pembayaran (' + noPesananAktif + ')';
+                const teks = 'Pesanan Anda telah tersimpan. Selesaikan pembayaran sesuai instruksi Midtrans, lalu klik "Cek Status Pembayaran".';
+                tampilkanPanelStatus(judul, teks);
+                pulihkanTombolBayar();
+                tampilkanSwalStatusMidtrans('warning', judul, teks);
+            },
+            onError: function (result) {
+                const judul = 'Pembayaran Belum Berhasil (' + noPesananAktif + ')';
+                const teks = result?.status_message || 'Terjadi kendala saat memproses pembayaran di Midtrans.';
+                tampilkanPanelStatus(judul, teks);
+                pulihkanTombolBayar();
+                tampilkanSwalStatusMidtrans('error', judul, teks);
+            },
+            onClose: function () {
+                const judul = 'Popup Pembayaran Ditutup (' + noPesananAktif + ')';
+                const teks = 'Anda menutup jendela pembayaran sebelum selesai. Klik "Lanjutkan Pembayaran" atau "Cek Status Pembayaran" bila sudah transfer.';
+                tampilkanPanelStatus(judul, teks);
+                pulihkanTombolBayar();
+                tampilkanSwalStatusMidtrans('warning', judul, teks);
+            },
+        });
+    }
+
+    btnCekStatusMidtrans?.addEventListener('click', () => cekStatusKeServer(false));
+    btnBukaUlangSnap?.addEventListener('click', () => bukaPopupSnap());
+
+    form.addEventListener('submit', async (e) => {
         setGalat(5, '');
 
         const metode = form.querySelector('input[name="metode_bayar"]:checked')?.value;
-        if (!metode || !layananTerpilih()) {
+        const lay = layananTerpilih();
+        if (!metode || !lay) {
             e.preventDefault();
             setGalat(5, 'Pastikan paket layanan dan metode pembayaran sudah dipilih.');
             return;
         }
 
+        if (!midtransEnabled) {
+            if (btnBayarPesan) {
+                btnBayarPesan.disabled = true;
+                btnBayarPesan.textContent = 'Memproses...';
+            }
+            return;
+        }
+
+        e.preventDefault();
+
         if (btnBayarPesan) {
             btnBayarPesan.disabled = true;
-            btnBayarPesan.textContent = 'Memproses...';
+            btnBayarPesan.textContent = 'Menghubungkan Midtrans...';
+        }
+
+        const modeDesainer = form.querySelector('input[name="mode_desainer"]:checked')?.value || 'Otomatis';
+        const dataObj = {
+            id_layanan: Number(lay.id),
+            kategori: kategoriTerpilih(),
+            jenis_pekerjaan: selectJenis.value || '',
+            nama_proyek: document.getElementById('namaProyek').value.trim(),
+            deskripsi: document.getElementById('deskripsiProyek').value.trim(),
+            tenggat: document.getElementById('tenggatProyek').value,
+            format_hasil: selectFormat.value || '',
+            mode_desainer: modeDesainer,
+            id_desainer: modeDesainer === 'Pilih Sendiri' && selectDesainer.value ? Number(selectDesainer.value) : null,
+            id_klien: klienIdLogin ? Number(klienIdLogin) : null,
+            link_referensi: document.getElementById('linkReferensi').value.trim() || null,
+            metode_bayar: metode,
+            penyedia_bayar: selectPenyedia.value || metode,
+        };
+
+        try {
+            let fetchOptions;
+            if (fileAktif) {
+                const fd = new FormData();
+                Object.entries(dataObj).forEach(([k, v]) => {
+                    if (v !== null && v !== undefined && v !== '') fd.append(k, String(v));
+                });
+                fd.append('file_referensi', fileAktif);
+                fetchOptions = {
+                    method: 'POST',
+                    headers: { 'Accept': 'application/json' },
+                    body: fd,
+                };
+            } else {
+                fetchOptions = {
+                    method: 'POST',
+                    headers: {
+                        'Accept': 'application/json',
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify(dataObj),
+                };
+            }
+
+            const res = await fetch(apiSnapUrl, fetchOptions);
+            const json = await res.json().catch(() => ({}));
+
+            if (!res.ok || json.status !== 'success' || !json.data?.snap_token) {
+                let pesan = (typeof json.message === 'string' && json.message.trim() !== '')
+                    ? json.message.trim()
+                    : 'Gagal membuat transaksi Midtrans (HTTP ' + res.status + ').';
+
+                if (json.errors && typeof json.errors === 'object') {
+                    const pertama = Object.values(json.errors).flat()[0];
+                    if (pertama) pesan = pertama;
+                } else if (Array.isArray(json.data?.error_messages) && json.data.error_messages.length > 0) {
+                    const detailMidtrans = json.data.error_messages.join('; ');
+                    if (!pesan.includes(detailMidtrans)) {
+                        pesan += ' — ' + detailMidtrans;
+                    }
+                }
+
+                setGalat(5, pesan);
+                if (typeof Swal !== 'undefined') {
+                    Swal.fire({
+                        icon: 'error',
+                        title: 'Transaksi Midtrans Gagal',
+                        text: pesan,
+                        confirmButtonText: 'Mengerti',
+                    });
+                }
+                pulihkanTombolBayar();
+                return;
+            }
+
+            snapTokenAktif = json.data.snap_token;
+            noPesananAktif = json.data.no_pesanan || '';
+            desainerAktif = json.data.desainer || 'Antrean Penugasan Admin';
+            statusPengerjaanAktif = json.data.status_pengerjaan || 'Antrean';
+
+            bukaPopupSnap();
+        } catch (err) {
+            const pesan = 'Tidak dapat terhubung ke endpoint API pembayaran (/api/v1/pembayaran/snap).';
+            setGalat(5, pesan);
+            if (typeof Swal !== 'undefined') {
+                Swal.fire({
+                    icon: 'error',
+                    title: 'Koneksi Gagal',
+                    text: pesan,
+                    confirmButtonText: 'Mengerti',
+                });
+            }
+            pulihkanTombolBayar();
         }
     });
 
-    /* ---------------- 6. Tampilkan Popup Pembayaran Berhasil dari Flash Session DB ---------------- */
+    /* ---------------- 6. Tampilkan Popup Pembayaran Berhasil / Pending dari Flash Session DB ---------------- */
     if (noPesananSukses && modalSukses) {
         if (noPesananEl) noPesananEl.textContent = noPesananSukses;
         if (typeof modalSukses.showModal === 'function') {
@@ -390,6 +665,21 @@
         } else {
             modalSukses.setAttribute('open', '');
         }
+    } else if (pendingNoPesanan && typeof Swal !== 'undefined') {
+        noPesananAktif = pendingNoPesanan;
+        Swal.fire({
+            icon: 'warning',
+            title: 'Menunggu Pembayaran (' + pendingNoPesanan + ')',
+            text: 'Pembayaran untuk pesanan ini masih berstatus PENDING di Midtrans. Klik "Cek Status Pembayaran" setelah Anda menyelesaikan transaksi.',
+            showCancelButton: true,
+            confirmButtonText: 'Cek Status Pembayaran',
+            cancelButtonText: 'Tutup',
+            confirmButtonColor: '#00B7CD',
+        }).then((result) => {
+            if (result.isConfirmed) {
+                window.location.href = `${pembayaranSelesaiUrl}?order_id=${encodeURIComponent(pendingNoPesanan)}`;
+            }
+        });
     }
 
     document.getElementById('btnSalinNoPesanan')?.addEventListener('click', () => {

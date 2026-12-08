@@ -24,6 +24,7 @@
         var urlDetailTpl = halaman.dataset.urlDetail || '/pesanan/lacak/__ID__/detail';
         var urlTinjauTpl = halaman.dataset.urlTinjau || '/pesanan/tinjau-hasil/__ID__';
         var urlFinal = halaman.dataset.urlFinal || '/pesanan/hasil-final';
+        var urlKomplain = halaman.dataset.urlKomplain || '/komplain';
 
         var formCari = document.getElementById('formCariPesanan');
         var inputCari = document.getElementById('inputCariNoPesanan');
@@ -129,14 +130,7 @@
                 btn.addEventListener('click', function () {
                     var aksi = btn.getAttribute('data-aksi-lacak');
                     if (aksi === 'komplain') {
-                        Swal.fire({
-                            icon: 'info',
-                            title: 'Ajukan Komplain',
-                            text: 'Halaman pengajuan komplain untuk ' + pesanan.no_pesanan + ' akan tersedia pada modul #10.',
-                            confirmButtonText: 'Oke',
-                            buttonsStyling: false,
-                            customClass: { confirmButton: 'lp-btn-utama' }
-                        });
+                        window.location.href = urlKomplain + '?pesanan_id=' + encodeURIComponent(pesanan.id);
                     } else if (aksi === 'info-antrean') {
                         toast('info', 'Pesanan ' + pesanan.no_pesanan + ' sedang menunggu penugasan desainer oleh Admin.');
                     }

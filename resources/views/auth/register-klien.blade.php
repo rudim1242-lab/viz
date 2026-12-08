@@ -12,7 +12,6 @@
     <link rel="stylesheet" href="{{ asset('assets/css/klien&pengguna.css') }}">
 </head>
 <body class="reg">
-
     <div class="login-card">
         {{-- Panel Branding Kiri --}}
         <div class="panel">

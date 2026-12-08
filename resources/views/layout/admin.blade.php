@@ -91,7 +91,8 @@
                     </a>
                 </li>
                 <li>
-                    <a href="#komplain" class="menu-admin-segera" data-modul="Kelola Komplain, Refund & Re-assign (Wireframe 11)">
+                    <a href="{{ route('admin.komplain') }}"
+                       @if(Request::routeIs('admin.komplain*')) aria-current="page" @endif>
                         <i class="fa-solid fa-triangle-exclamation"></i>
                         <span>Komplain</span>
                     </a>

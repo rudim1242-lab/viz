@@ -94,21 +94,27 @@ class MklienHasilFinal
 
         try {
             $adaFileFinal = Schema::hasColumn('pesanan', 'file_hasil_final');
+            $adaRating = Schema::hasColumn('pesanan', 'rating_desainer');
+
+            $kolomSelect = [
+                'pesanan.id',
+                'pesanan.no_pesanan',
+                'pesanan.paket_layanan',
+                'pesanan.nama_proyek',
+                'pesanan.status_bayar',
+                'pesanan.status_pengerjaan',
+                'pesanan.updated_at',
+                'desainer.name as nama_desainer',
+                'katalog_layanan.nama_layanan',
+            ];
+            if ($adaRating) {
+                $kolomSelect[] = 'pesanan.rating_desainer';
+            }
 
             $query = DB::table('pesanan')
                 ->leftJoin('users as desainer', 'pesanan.id_desainer', '=', 'desainer.id')
                 ->leftJoin('katalog_layanan', 'pesanan.id_layanan', '=', 'katalog_layanan.id')
-                ->select(
-                    'pesanan.id',
-                    'pesanan.no_pesanan',
-                    'pesanan.paket_layanan',
-                    'pesanan.nama_proyek',
-                    'pesanan.status_bayar',
-                    'pesanan.status_pengerjaan',
-                    'pesanan.updated_at',
-                    'desainer.name as nama_desainer',
-                    'katalog_layanan.nama_layanan'
-                )
+                ->select($kolomSelect)
                 ->where('pesanan.id_klien', $idKlien)
                 ->where(function ($sub) use ($adaFileFinal) {
                     $sub->where('pesanan.status_pengerjaan', 'Selesai');
@@ -120,14 +126,15 @@ class MklienHasilFinal
                 ->orderBy('pesanan.id', 'desc');
 
             return $query->get()->map(fn ($row) => [
-                'id'          => (int) $row->id,
-                'no_pesanan'  => $row->no_pesanan,
-                'layanan'     => $row->nama_layanan ?: $row->paket_layanan,
-                'nama_proyek' => $row->nama_proyek,
-                'desainer'    => $row->nama_desainer ?: 'Tim Viz3D',
-                'status'      => $row->status_pengerjaan,
-                'status_bayar' => $row->status_bayar,
-                'waktu'       => $this->formatWaktu($row->updated_at),
+                'id'              => (int) $row->id,
+                'no_pesanan'      => $row->no_pesanan,
+                'layanan'         => $row->nama_layanan ?: $row->paket_layanan,
+                'nama_proyek'     => $row->nama_proyek,
+                'desainer'        => $row->nama_desainer ?: 'Tim Viz3D',
+                'status'          => $row->status_pengerjaan,
+                'status_bayar'    => $row->status_bayar,
+                'rating_desainer' => isset($row->rating_desainer) ? (int) $row->rating_desainer : null,
+                'waktu'           => $this->formatWaktu($row->updated_at),
             ])->all();
         } catch (\Throwable $e) {
             return [];
@@ -307,6 +314,31 @@ class MklienHasilFinal
                 ]);
             }
         });
+    }
+
+    /**
+     * Cek kelayakan pemberian rating untuk pesanan (harus Selesai / ada file final, dan belum pernah diberi rating).
+     */
+    public function cekKelayakanRating(object $pesanan): array
+    {
+        $adaFileFinal = !empty($this->uraiDaftarFile($pesanan->file_hasil_final ?? null));
+        $sudahSelesai = (($pesanan->status_pengerjaan ?? '') === 'Selesai');
+
+        if (!$sudahSelesai && !$adaFileFinal) {
+            return [
+                'boleh' => false,
+                'pesan' => 'Rating hanya dapat diberikan setelah file hasil final tersedia atau pesanan berstatus SELESAI.',
+            ];
+        }
+
+        if (!empty($pesanan->rating_desainer)) {
+            return [
+                'boleh' => false,
+                'pesan' => 'Anda sudah memberikan rating untuk pesanan ini.',
+            ];
+        }
+
+        return ['boleh' => true, 'pesan' => null];
     }
 
     /**

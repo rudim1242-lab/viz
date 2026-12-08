@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\CadminBot;
 use App\Http\Controllers\CadminKelolaDesainer;
+use App\Http\Controllers\CadminKomplain;
 use App\Http\Controllers\CadminLayanan;
 use App\Http\Controllers\CadminPesanan;
 use App\Http\Controllers\CadminPorto;
@@ -14,6 +15,7 @@ use App\Http\Controllers\CdesainerPorto;
 use App\Http\Controllers\CdesainerRevisi;
 use App\Http\Controllers\CklienHasil;
 use App\Http\Controllers\CklienHasilFinal;
+use App\Http\Controllers\CklienKomplain;
 use App\Http\Controllers\CklienLacak;
 use App\Http\Controllers\Cpesanan;
 use App\Http\Controllers\Cregistrasi;
@@ -74,15 +76,24 @@ Route::middleware(['auth', 'role:admin'])->group(function () {
     Route::put('/admin/pesanan/{id}/tugaskan', [CadminPesanan::class, 'tugaskanDesainer'])->name('admin.pesanan.tugaskan');
     Route::put('/admin/pesanan/{id}/pembayaran', [CadminPesanan::class, 'verifikasiPembayaran'])->name('admin.pesanan.pembayaran');
     Route::put('/admin/pesanan/{id}/batal', [CadminPesanan::class, 'batalkan'])->name('admin.pesanan.batal');
-});
 
-// ===== Modul #4: Memesan & Membayar Layanan (Klien — Tanpa Middleware Auth untuk Pengujian Langsung) =====
-Route::get('/pesanan/buat', [Cpesanan::class, 'create'])->name('klien.pesanan.buat');
-Route::post('/pesanan/buat', [Cpesanan::class, 'store'])->name('pesanan.store');
-Route::post('/pesanan/cek-pembayaran', [Cpesanan::class, 'cekStatusPembayaran'])->name('pesanan.cek-pembayaran');
+    // Modul #11: Mengelola / Menindaklanjuti Komplain (S2-5-a, S2-5-b, S2-5-c, S2-5-d)
+    Route::get('/admin/komplain', [CadminKomplain::class, 'index'])->name('admin.komplain');
+    Route::get('/admin/komplain/{id}/detail', [CadminKomplain::class, 'detail'])->name('admin.komplain.detail');
+    Route::get('/admin/komplain/{id}/bukti', [CadminKomplain::class, 'downloadBukti'])->name('admin.komplain.bukti');
+    Route::put('/admin/komplain/{id}/status', [CadminKomplain::class, 'updateStatus'])->name('admin.komplain.status');
+    Route::put('/admin/komplain/{id}/refund', [CadminKomplain::class, 'prosesRefund'])->name('admin.komplain.refund');
+    Route::put('/admin/komplain/{id}/reassign', [CadminKomplain::class, 'reassignDesainer'])->name('admin.komplain.reassign');
+});
 
 // ===== Fitur Pesanan Klien (Wajib Login & Role: klien) =====
 Route::middleware(['auth', 'role:klien'])->group(function () {
+    // Modul #4: Memesan & Membayar Layanan (S4-2-b, S4-8-a, S4-2-d)
+    Route::get('/pesanan/buat', [Cpesanan::class, 'create'])->name('klien.pesanan.buat');
+    Route::post('/pesanan/buat', [Cpesanan::class, 'store'])->name('pesanan.store');
+    Route::post('/pesanan/cek-pembayaran', [Cpesanan::class, 'cekStatusPembayaran'])->name('pesanan.cek-pembayaran');
+    Route::get('/pesanan/pembayaran-selesai', [Cpesanan::class, 'pembayaranSelesai'])->name('pesanan.pembayaran.selesai');
+
     // Modul #7: Meninjau Hasil & Mengajukan Revisi (S4-3-d, S4-7-a, S4-9-a)
     Route::get('/pesanan/tinjau-hasil/{id?}', [CklienHasil::class, 'index'])->name('klien.pesanan.tinjau');
     Route::put('/pesanan/tinjau-hasil/{id}/setujui', [CklienHasil::class, 'setujui'])->name('klien.pesanan.tinjau.setujui');
@@ -94,6 +105,12 @@ Route::middleware(['auth', 'role:klien'])->group(function () {
     Route::get('/pesanan/lacak', [CklienLacak::class, 'index'])->name('klien.pesanan.lacak');
     Route::post('/pesanan/lacak/cari', [CklienLacak::class, 'cari'])->name('klien.pesanan.lacak.cari');
     Route::get('/pesanan/lacak/{id}/detail', [CklienLacak::class, 'detail'])->name('klien.pesanan.lacak.detail');
+
+    // Modul #10: Mengajukan & Memantau Komplain (S4-7-a & S4-7-c)
+    Route::get('/komplain', [CklienKomplain::class, 'index'])->name('klien.komplain');
+    Route::post('/komplain/simpan', [CklienKomplain::class, 'store'])->name('klien.komplain.simpan');
+    Route::get('/komplain/{id}/detail', [CklienKomplain::class, 'detail'])->name('klien.komplain.detail');
+    Route::get('/komplain/{id}/bukti', [CklienKomplain::class, 'downloadBukti'])->name('klien.komplain.bukti');
 
     // Modul #13: Mengunduh Hasil Final (S4-6-a & S4-5)
     Route::get('/pesanan/hasil-final/{id?}', [CklienHasilFinal::class, 'index'])->name('klien.pesanan.final');

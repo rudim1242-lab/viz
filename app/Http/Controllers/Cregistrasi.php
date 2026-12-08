@@ -2,10 +2,11 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\MadminKelolaDesainer;
 use App\Models\MadminVerifikasi;
-use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Schema;
@@ -70,7 +71,8 @@ class Cregistrasi extends Controller
         ]);
 
         if ($tabelSiap) {
-            $user = User::create([
+            $sekarang = now();
+            $idUserBaru = DB::table('users')->insertGetId([
                 'name'                => $request->name,
                 'username'            => strtolower($request->username),
                 'email'               => strtolower($request->email),
@@ -79,9 +81,11 @@ class Cregistrasi extends Controller
                 'status_ketersediaan' => 'Tersedia',
                 'status_akun'         => 'Aktif',
                 'password'            => Hash::make($request->password),
+                'created_at'          => $sekarang,
+                'updated_at'          => $sekarang,
             ]);
 
-            Auth::login($user);
+            Auth::loginUsingId((int) $idUserBaru);
         }
 
         return redirect()->route('publik.beranda', ['role' => 'klien'])->with('status', [
@@ -249,29 +253,52 @@ class Cregistrasi extends Controller
         }
 
         if ($tabelSiap) {
-            $user = User::where($kolom, $identitas)->first();
+            $user = DB::table('users')
+                ->whereRaw('LOWER(' . $kolom . ') = ?', [strtolower($identitas)])
+                ->first();
 
             if ($user && Hash::check($request->password, $user->password)) {
-                if ($user->status_akun === 'Menunggu Verifikasi Admin') {
-                    return back()->withInput()->with('status', [
-                        'judul' => 'Menunggu Verifikasi Admin',
-                        'pesan' => 'Akun Desainer Freelance Anda sedang ditinjau oleh Admin Viz3D.',
-                        'icon'  => 'warning',
-                    ]);
+                $levelUser  = strtolower(trim((string) ($user->level ?? 'klien')));
+                $statusAkun = trim((string) ($user->status_akun ?? 'Aktif'));
+
+                // Blokir login desainer yang telah dinonaktifkan Admin (S2-7-d)
+                if (
+                    $levelUser === 'desainer'
+                    && MadminKelolaDesainer::apakahDesainerNonaktif((int) $user->id, $user->email ?? null)
+                ) {
+                    return redirect()->route('login')
+                        ->withInput($request->only('identitas'))
+                        ->with('status', [
+                            'judul' => 'Akun Desainer Dinonaktifkan',
+                            'pesan' => 'Akun desainer Anda telah dinonaktifkan oleh Admin. Anda tidak dapat masuk ke sistem.',
+                            'icon'  => 'error',
+                        ]);
                 }
 
-                if (in_array($user->status_akun, ['Nonaktif', 'Ditolak'], true)) {
-                    return back()->withInput()->with('status', [
-                        'judul' => 'Akun Tidak Aktif',
-                        'pesan' => 'Akun Anda berstatus ' . $user->status_akun . '. Silakan hubungi Admin.',
-                        'icon'  => 'error',
-                    ]);
+                if ($statusAkun === 'Menunggu Verifikasi Admin') {
+                    return redirect()->route('login')
+                        ->withInput($request->only('identitas'))
+                        ->with('status', [
+                            'judul' => 'Menunggu Verifikasi Admin',
+                            'pesan' => 'Akun Desainer Freelance Anda sedang ditinjau oleh Admin Viz3D.',
+                            'icon'  => 'warning',
+                        ]);
                 }
 
-                Auth::login($user, $request->boolean('ingat'));
+                if (in_array(strtolower($statusAkun), ['nonaktif', 'ditolak'], true)) {
+                    return redirect()->route('login')
+                        ->withInput($request->only('identitas'))
+                        ->with('status', [
+                            'judul' => 'Akun Tidak Aktif',
+                            'pesan' => 'Akun Anda berstatus ' . $statusAkun . '. Silakan hubungi Admin.',
+                            'icon'  => 'error',
+                        ]);
+                }
+
+                Auth::loginUsingId((int) $user->id, $request->boolean('ingat'));
                 $request->session()->regenerate();
 
-                if ($user->level === 'admin') {
+                if ($levelUser === 'admin') {
                     return redirect()->route('admin.layanan')->with('status', [
                         'judul' => 'Selamat Datang, ' . $user->name,
                         'pesan' => 'Anda masuk ke Panel Admin Viz3D.',
@@ -279,7 +306,7 @@ class Cregistrasi extends Controller
                     ]);
                 }
 
-                if ($user->level === 'desainer') {
+                if ($levelUser === 'desainer') {
                     return redirect()->route('desainer.portofolio')->with('status', [
                         'judul' => 'Selamat Datang, ' . $user->name,
                         'pesan' => 'Anda masuk ke Panel Desainer Viz3D.',
@@ -289,14 +316,14 @@ class Cregistrasi extends Controller
 
                 return redirect()->route('publik.beranda', ['role' => 'klien'])->with('status', [
                     'judul' => 'Berhasil Masuk',
-                    'pesan' => 'Selamat datang kembali, ' . $user->name . ' (' . ucfirst($user->level) . ').',
+                    'pesan' => 'Selamat datang kembali, ' . $user->name . ' (' . ucfirst($levelUser) . ').',
                     'icon'  => 'success',
                 ]);
             }
 
             return back()
                 ->withErrors(['identitas' => 'Email/username atau kata sandi yang Anda masukkan tidak sesuai.'])
-                ->withInput();
+                ->withInput($request->only('identitas'));
         }
 
         // Fallback pratinjau jika database belum dimigrasi

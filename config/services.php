@@ -41,10 +41,10 @@ return [
     ],
 
     'midtrans' => [
-        'enabled'       => filter_var(env('MIDTRANS_ENABLED', false), FILTER_VALIDATE_BOOLEAN),
-        'server_key'    => trim((string) env('MIDTRANS_SERVER_KEY', '')),
-        'client_key'    => trim((string) env('MIDTRANS_CLIENT_KEY', '')),
-        'is_production' => filter_var(env('MIDTRANS_IS_PRODUCTION', false), FILTER_VALIDATE_BOOLEAN),
+        'enabled'       => env('MIDTRANS_ENABLED', true),
+        'server_key'    => env('MIDTRANS_SERVER_KEY'),
+        'client_key'    => env('MIDTRANS_CLIENT_KEY'),
+        'is_production' => env('MIDTRANS_IS_PRODUCTION', false),
     ],
 
 ];

@@ -18,6 +18,7 @@
       data-kuota="{{ $pesananTinjau['kuota'] ?? 0 }}"
       data-sudah-disetujui="{{ !empty($pesananTinjau['sudah_disetujui']) ? '1' : '0' }}"
       data-buka-modal-kuota="{{ $bukaModalKuota ? '1' : '0' }}"
+      data-url-komplain="{{ !empty($pesananTinjau['id']) ? route('klien.komplain', ['pesanan_id' => $pesananTinjau['id']]) : route('klien.komplain') }}"
       data-paket='@json($paketKuota)'>
 
     {{-- Navigasi Atas & Judul Halaman sesuai Wireframe 7 --}}
